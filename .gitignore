@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+*.tsbuildinfo
+*.bundle
+# local notes and docs, not part of the repo
+docs/
+DESIGN.md
+README.md
+REDTEAM.md
