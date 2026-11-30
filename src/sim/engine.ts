@@ -234,9 +234,7 @@ export class Engine {
     return { title: keys[k - 1], what: `s${k}${sfx}w`, how: `s${k}${sfx}h`, p };
   }
   private block(k: number) {
-    const { title: base, what, how, p } = this.stepText(k);
-    const attackSide = !(this.state.mode === 'after' && k >= 6);
-    this.say(line(base, 'head', p), line(what, attackSide ? 'what' : 'ok', p), line(how, 'how', p));
+    // the step's title and explanation live on the step card only; the terminal keeps to real output
     const gr = this.state.guard;
     if (k === 6 && gr && this.state.mode === 'after') {
       for (const c of gr.report.checks) this.say({ ...line('', c.ok ? 'dim' : 'alert'), tone: c.ok ? 'dim' : 'alert', raw: `   [${c.id}] ${c.ok ? 'OK' : 'ANOMALIE'} · ${c.summary}` } as LogLine);

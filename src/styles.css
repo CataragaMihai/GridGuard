@@ -36,7 +36,7 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --z-sheet: 200; --z-modal: 400;
-  --hdr-h: 56px; --z-lab: 350; --z-scrim: 450; --z-menu: 460; --z-menu-btn: 470;
+  --hdr-h: 56px; --z-scrim: 450; --z-menu: 460; --z-menu-btn: 470;
 }
 
 :root[data-theme='light'] {
@@ -102,6 +102,9 @@ button { touch-action: manipulation; user-select: none; -webkit-user-select: non
   min-width: 0;
 }
 .brand { font: 900 var(--t-lg)/1 var(--font); letter-spacing: -0.02em; white-space: nowrap; }
+.brandwrap { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.brandico { width: 30px; height: 30px; flex-shrink: 0; }
+.brandico path { fill: var(--kv400); stroke: var(--bg); stroke-width: 1.8; stroke-linejoin: miter; }
 .tag { font: 500 var(--t-xs) var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
 .spacer { flex: 1; }
 
@@ -166,8 +169,8 @@ button { touch-action: manipulation; user-select: none; -webkit-user-select: non
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* dive layer */
-.dive { opacity: var(--dive, 0); pointer-events: none; }
-.nat { opacity: calc(1 - var(--dive, 0)); }
+/* visibility follows the zoom (MapView applyZoom). Hidden, never display:none: building its ~3,000 elements mid-flight froze Safari ~130 ms */
+.dive { visibility: hidden; pointer-events: none; }
 .meter { fill: var(--meter); transition: fill 200ms ease, stroke 200ms ease; }
 .meter.bad { fill: var(--alert); transition-delay: var(--d, 0ms); }
 .meter.q { fill: transparent; stroke: var(--alert); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -301,7 +304,6 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 
 /* ---------- v2: map detail ---------- */
 .map, .map svg, .map svg * { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
-.ns { transform: scale(var(--inv, 1)); }
 .district { fill: transparent; stroke: var(--district); stroke-width: 0.7; vector-effect: non-scaling-stroke; transition: fill-opacity 400ms ease; }
 .district.dark { fill: url(#hatch); fill-opacity: 0.55; stroke: var(--alert); stroke-opacity: 0.35; }
 .district.chi { cursor: pointer; }
@@ -313,7 +315,6 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .town text.big { font-size: 12px; font-weight: 600; fill: var(--ink); }
 .town.dark circle, .town.dark text { fill: var(--alert-ink); }
 .plant path { fill: var(--kv330); }
-.plant.hydro path { fill: var(--river); }
 .plant.wind path { fill: none; stroke: var(--kv330); stroke-width: 1.6; stroke-linecap: round; }
 .plant.wind circle { fill: var(--kv330); }
 .bus.clickable { cursor: pointer; }
@@ -322,7 +323,8 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .bus.clickable:focus-visible .node { stroke-width: 3.5; }
 .beacon { fill: none; stroke: var(--kv400); stroke-width: 1.5; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; animation: beacon 2.4s var(--ease-out) infinite; }
 @keyframes beacon { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(2.6); opacity: 0; } }
-.dived .meter { animation: report 3.6s var(--i, 0s) infinite; }
+/* only the open cluster's meters blink: 364 blinking meters made Safari repaint the whole map every frame (city view at 15-29 fps) */
+[data-zoom='cluster'] .mtr.c3 .meter { animation: report 3.6s calc(var(--i, 0s) - 3.6s) infinite; }
 @keyframes report { 0%, 88%, 100% { opacity: 1; } 93% { opacity: 0.3; } }
 .packet { fill: var(--alert); }
 .blackoutnote { position: absolute; left: var(--s-5); top: var(--s-5); max-width: 52ch; background: var(--alert); color: var(--on-alert); padding: 8px 12px; font: 500 var(--t-sm)/1.4 var(--mono); }
@@ -356,8 +358,8 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 
 /* ---------- v2: terminal (dark in both themes) ---------- */
 :root {
-  --term-bg: oklch(14.5% 0.012 155); --term-bar: oklch(19% 0.012 155); --term-line: oklch(31% 0.014 155);
-  --term-ink: oklch(91% 0.02 150); --term-dim: oklch(64% 0.02 150); --term-green: oklch(80% 0.17 150); --term-red: oklch(71% 0.18 27);
+  --term-bg: #23252e; --term-bar: #1f2229; /* Kali-Dark (QTerminal) background */ --term-line: #363a47;
+  --term-ink: oklch(91% 0.02 150); --term-dim: oklch(64% 0.02 150); --term-green: oklch(80% 0.17 150); --term-blue: #5a95f5; /* Kali's root-prompt blue (#367bf0), lifted to 5.1:1 on the background */ --term-red: oklch(71% 0.18 27);
 }
 .termwin {
   position: fixed; left: 0; top: 0; z-index: 300; width: 460px; height: 300px;
@@ -389,12 +391,12 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .tl.alert { color: var(--term-red); }
 .tl.ok { color: var(--term-green); font-weight: 500; }
 .tl.dim, .hintline { color: var(--term-dim); }
-.ps { color: var(--term-green); font-weight: 700; }
+.ps { color: var(--term-blue); font-weight: 700; }
 .prompt-line { position: relative; display: block; cursor: text; }
 .prompt-line input { position: absolute; inset: 0; width: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; }
 .typed { white-space: pre; }
-.blk { display: inline-block; width: 0.6em; height: 1.2em; vertical-align: -0.25em; background: var(--term-green); animation: caret 1.06s step-end infinite; }
-.prompt-line:not(:focus-within) .blk { background: transparent; outline: 1px solid var(--term-green); outline-offset: -1px; animation: none; }
+.blk { display: inline-block; width: 0.6em; height: 1.2em; vertical-align: -0.25em; background: var(--term-blue); animation: caret 1.06s step-end infinite; }
+.prompt-line:not(:focus-within) .blk { background: transparent; outline: 1px solid var(--term-blue); outline-offset: -1px; animation: none; }
 @keyframes caret { 50% { opacity: 0; } }
 @media (min-width: 1600px) { .termwin { width: 560px; height: 360px; } .tlog { font-size: 15px; } }
 
@@ -402,13 +404,13 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
   .sheet.term { background: var(--term-bg); color: var(--term-ink); border-top-color: var(--term-line); grid-template-rows: auto auto minmax(0, 1fr); }
   .sheet.term .handle i { background: var(--term-line); }
   .sheet.term .chips button { background: var(--term-bar); border-color: var(--term-line); color: var(--term-ink); }
-  .sheet.term .chips button.primary { background: var(--term-green); border-color: var(--term-green); color: var(--term-bg); }
+  .sheet.term .chips button.primary { background: var(--term-blue); border-color: var(--term-blue); color: var(--term-bg); }
   .sheet.term .tlog { padding: 10px 0 8px; font-size: 13px; }
   .sheet[data-open='false'] .tlog { visibility: hidden; }
   .blackoutnote { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .beacon, .dived .meter, .pulse i, .live, .blk { animation: none; }
+  .beacon, .mtr .meter, .pulse i, .live, .blk { animation: none; }
   .termwin { transition: none; }
 }
 
@@ -429,8 +431,9 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 
 /* navbar terminal button */
 .termbtn { display: inline-flex; align-items: center; gap: 8px; position: relative; }
-.termbtn span { font-weight: 700; color: var(--kv400); }
+.termbtn span { font-weight: 700; color: var(--term-blue); }
 .termbtn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.termbtn.on span { color: var(--bg); } /* the >_ was bright green on a light button */
 .termbtn.busy::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--alert); animation: heart 1s ease-in-out infinite; }
 
 /* macOS terminal window */
@@ -522,7 +525,7 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .tagl.sub { font-weight: 400; font-size: 10px; opacity: 0.85; letter-spacing: 0.02em; }
 .dcgo { cursor: pointer; pointer-events: auto; }
 .dcgo .hit { fill: transparent; }
-.dived .dive .dcgo { pointer-events: auto; }
+.dive .dcgo { pointer-events: auto; }
 .dive .dcgo .dclabel { fill: var(--ink); }
 
 /* ---------- v4: cluster scene ---------- */
@@ -563,7 +566,7 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 
 /* ---------- v4: meter in CSS 3D ---------- */
 .meterview { position: absolute; z-index: 30; top: var(--s-5); right: var(--s-5); bottom: var(--s-5); width: 380px;
-  display: grid; grid-template-rows: auto minmax(260px, 1fr) auto auto; gap: var(--s-3); padding: var(--s-4) var(--s-5);
+  display: grid; grid-template-rows: auto minmax(220px, 1fr) auto; gap: var(--s-3); padding: var(--s-4) var(--s-5);
   background: var(--surface); border: 1px solid var(--rule-strong); box-shadow: 0 24px 60px -24px oklch(0% 0 0 / 0.6);
   transform: translateX(calc(100% + 40px)); opacity: 0; pointer-events: none;
   transition: transform 450ms var(--ease-drawer), opacity 250ms ease; }
@@ -571,9 +574,10 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .meterview header { display: flex; justify-content: space-between; align-items: start; gap: var(--s-3); }
 .meterview h3 { margin: 0; font: 800 var(--t-lg)/1.1 var(--font); }
 .meterview header p { margin: 4px 0 0; font: 400 var(--t-xs)/1.3 var(--mono); color: var(--ink-2); }
+.meterview header p b { font-weight: 600; color: var(--ink); }
 .m3dstage { position: relative; perspective: 900px; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; }
 .m3dstage:active { cursor: grabbing; }
-.rothint { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font: 400 11px var(--mono); color: var(--ink-2); }
+.m3dstage.covered canvas { opacity: 0; }
 .m3d { position: relative; width: 160px; height: 200px; transform-style: preserve-3d; }
 .m3d .part, .m3d .wall { position: absolute; transition: transform 800ms var(--ease-in-out), opacity 500ms ease; }
 .m3d .part { inset: 0; border-radius: 10px; }
@@ -607,12 +611,6 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .terms i { width: 16px; height: 22px; background: oklch(70% 0.1 85); border-radius: 2px; }
 .hot { box-shadow: 0 0 0 3px var(--alert), 0 0 18px 4px color-mix(in oklch, var(--alert) 55%, transparent) !important; background-color: var(--alert) !important; color: var(--on-alert) !important; }
 .port.hot { animation: heart 0.8s ease-in-out infinite; }
-.parts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font: 400 var(--t-xs)/1.3 var(--mono); color: var(--ink-2); }
-.parts li { display: flex; align-items: center; gap: 8px; }
-.parts li i { width: 8px; height: 8px; background: var(--rule-strong); flex-shrink: 0; }
-.parts li.hot { color: var(--alert-ink) !important; font-weight: 700; box-shadow: none !important; background: none !important; }
-.parts li.hot i { background: var(--alert); }
-.explodebtn { justify-self: start; }
 @media (max-width: 1023px) {
   .cluster svg { left: 8px; right: 8px; top: 150px; bottom: 140px; width: calc(100% - 16px); height: calc(100% - 290px); }
   .map:has(.meterview.on) .cluster svg { width: calc(100% - 16px); }
@@ -637,15 +635,15 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .m3d.exploded .p-cover .window { background: oklch(30% 0.02 150 / 0.2); color: transparent; }
 
 /* ---------- v5: zoomable meters + key worm ---------- */
-.mtr .msz { transform: scale(var(--msz, 1)); }
 .mtr .meter { color: var(--meter); transition: color 220ms ease; }
 .mtr.bad .meter { color: var(--alert); }
 .mtr.q .meter { color: var(--alert); opacity: 0.35; }
-.mtr .hs { fill: none; stroke: var(--alert); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.mtr.hit .hs { animation: ping 760ms var(--ease-out) 1; }
+.mtr .hs { fill: none; stroke: var(--alert); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0; visibility: hidden; transform-box: fill-box; transform-origin: center; }
+.mtr.hit .hs { visibility: inherit; animation: ping 760ms var(--ease-out) 1; }
 @keyframes ping { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
-.mlabel { font: 700 5.5px var(--mono); fill: var(--ink-2); opacity: 0; transition: opacity 250ms ease; }
-.deep .mlabel { opacity: 1; }
+/* hidden rather than transparent: Safari paints transparent SVG text, 364 labels of it */
+.mlabel { font: 700 5.5px var(--mono); fill: var(--ink-2); visibility: hidden; }
+.deep .mlabel { visibility: inherit; }
 .mtr.bad .mlabel { fill: var(--alert-ink); }
 .meshl.bad { transition-delay: 0ms; stroke-width: 1.6; }
 .deep .meshl { stroke-width: 1.4; opacity: 0.9; }
@@ -663,9 +661,11 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .termbar button.tpause.on { background: var(--amber); border-color: var(--amber); color: var(--term-bg); }
 .tstate.hold { color: var(--amber); border-color: var(--amber); }
 /* cluster level: focus on Cluster 3, the rest of the city recedes */
-[data-zoom='cluster'] .mtr:not(.c3), [data-zoom='cluster'] .meshl:not(.c3) { opacity: 0.18; }
-[data-zoom='cluster'] .mtr:not(.c3) .mlabel { opacity: 0; }
-.mtr, .meshl { transition: opacity 400ms ease; }
+/* dimmed with fill-opacity on the icon, not opacity on the meter group: 364 group opacities each cost an offscreen pass per frame and made the
+   camera move into the cluster stutter. No fade either: 364 fades started together with the camera move. */
+[data-zoom='cluster'] .meshl:not(.c3) { opacity: 0.18; }
+[data-zoom='cluster'] .mtr:not(.c3) .meter { fill-opacity: 0.18; stroke-opacity: 0.18; }
+[data-zoom='cluster'] .mtr:not(.c3) .mlabel { visibility: hidden; }
 .clusterhead { background: color-mix(in oklch, var(--bg) 92%, transparent); border: 1px solid var(--rule); padding: var(--s-3) var(--s-4); max-width: 46ch; }
 .clusterhead h2 { font-size: var(--t-lg); }
 .termbar .ttitle { position: absolute; left: 72px; right: 200px; text-align: center; }
@@ -674,9 +674,9 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .m3dload { position: absolute; inset: 0; display: grid; place-items: center; font: 500 var(--t-sm) var(--mono); color: var(--ink-2); }
 .meterview { width: 420px; }
 /* meters are clickable once you're zoomed into the city: opens the 3D meter */
-.dived .dive .mtr { pointer-events: auto; cursor: pointer; }
-.mtr .mhit { fill: transparent; }
-@media (hover: hover) and (pointer: fine) { .dived .dive .mtr:hover .meter { color: var(--kv400); } .dived .dive .mtr.bad:hover .meter { color: var(--alert-ink); } }
+.dive .mtr { pointer-events: auto; cursor: pointer; }
+.mtr .mhit { fill: none; pointer-events: all; } /* hit area without painting anything */
+@media (hover: hover) and (pointer: fine) { .dive .mtr:hover .meter { color: var(--kv400); } .dive .mtr.bad:hover .meter { color: var(--alert-ink); } }
 
 /* ---------- v6: left column (where you are + story steps), zoom navigation ---------- */
 .leftcol { position: absolute; left: var(--s-5); top: var(--s-5); display: grid; gap: var(--s-3); width: min(400px, calc(100% - 48px)); z-index: 6; }
@@ -719,14 +719,23 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 @keyframes keyin { from { transform: scale(0.6) rotate(-35deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* performance: the meter layer isn't painted until you're in the city; decorative motion stops while dragging */
-.map > svg:not(.dived) .dive { display: none; }
 .map > svg.moving .flowdash, .map > svg.moving .ring, .map > svg.moving .beacon { display: none; }
-.map > svg.moving .meter { animation: none; }
+.map > svg.dived .beacon { display: none; } /* CSS, not React: a re-render of the whole map mid-flight froze Safari for ~150 ms */
+.map > svg.flying .mlabel, .map > svg.flying .mhit, .map > svg.flying .hs { display: none; }
+.meshfly { display: none; fill: none; stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0.7; pointer-events: none; }
+.map > svg.flying .meshfly { display: inline; }
+.map > svg.flying .meshl { display: none; }
+[data-zoom='cluster'] .meshfly:not(.c3) { opacity: 0.18; }
+.map > svg.moving .meter { animation: none; } /* removed, not paused: a paused animation still keeps one compositing layer per meter (364) during the move */
 .flowdash { will-change: stroke-dashoffset; }
 /* phones: the 3D card fits the screen, and the map can never be scrolled sideways */
 .map { overflow: clip; }
 /* 3D card ~1.3x smaller so the attack stays visible */
-@media (min-width: 1024px) { .meterview { width: 320px; grid-template-rows: auto minmax(190px, 1fr) auto auto; } .meterview .parts { font-size: 11px; } }
+@media (min-width: 1024px) {
+  /* desktop: the card is only as tall as its content, so the button sits right under the meter instead of at the foot of the screen */
+  .meterview { width: 320px; bottom: auto; max-height: calc(100% - 2 * var(--s-5)); grid-template-rows: auto auto auto; }
+  .meterview .m3dstage { height: clamp(240px, 38vh, 360px); }
+}
 /* GridGuard transparency: the numbers behind each verdict */
 .why { margin-top: var(--s-3); }
 .why summary { cursor: pointer; list-style: none; }
@@ -736,31 +745,7 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .why li.good, .why li.good b { color: var(--kv400); }
 .why .calc { padding-left: 12px; opacity: 0.9; }
 
-/* ---------- GridGuard Lab ---------- */
-.labbtn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.lab { position: fixed; z-index: var(--z-lab); inset: var(--hdr-h) 0 0 0; background: var(--bg); display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-.lab > header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: start; gap: var(--s-4); padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--rule); }
-.lab h2 { margin: 0; font: 800 var(--t-xl)/1.1 var(--font); letter-spacing: -0.02em; }
-.lab header p { margin: 4px 0 0; color: var(--ink-2); font-size: var(--t-sm); max-width: 80ch; }
-.lab h3 { margin: var(--s-4) 0 var(--s-2); }
-.labcfg { overflow-y: auto; padding: 0 var(--s-5) var(--s-5); border-right: 1px solid var(--rule); display: grid; align-content: start; gap: 8px; }
-.labcfg label { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); font: 400 var(--t-sm) var(--font); color: var(--ink-2); }
-.labcfg label.chk { justify-content: start; }
-.lab input[type='number'], .lab select { width: 88px; font: 500 var(--t-sm) var(--mono); background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); padding: 6px 8px; }
-.lab select { width: auto; }
-.labbtns { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
-.lab .ghost.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); min-height: 40px; padding: 0 16px; }
-.lab .ghost:disabled { opacity: 0.6; }
-.labres { overflow-y: auto; padding: 0 var(--s-5) var(--s-6); }
 .tablewrap { overflow-x: auto; }
-.lab table { border-collapse: collapse; width: 100%; font: 400 var(--t-sm)/1.3 var(--mono); font-variant-numeric: tabular-nums; }
-.lab th { text-align: left; font: 500 var(--t-xs) var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); padding: 8px; border-bottom: 1px solid var(--rule-strong); vertical-align: bottom; }
-.lab td { padding: 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-.lab td.good, .lab .good { color: var(--kv400); }
-.lab td.bad, .lab .bad { color: var(--alert-ink); }
-.lab .dim { color: var(--ink-2); font-size: var(--t-sm); }
-.labinsp { display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; }
-.labinsp label { display: flex; gap: 8px; align-items: center; color: var(--ink-2); font-size: var(--t-sm); }
 .timeline { display: flex; flex-wrap: wrap; gap: 3px; margin-top: var(--s-3); }
 .tick { all: unset; cursor: pointer; width: 26px; height: 26px; display: grid; place-items: center; font: 500 10px var(--mono); color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); position: relative; }
 .tick.alarm { background: color-mix(in oklch, var(--alert) 30%, var(--surface)); color: var(--ink); }
@@ -771,7 +756,6 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .stepdetail { margin-top: var(--s-5); display: grid; gap: var(--s-3); font: 400 var(--t-sm)/1.5 var(--mono); }
 .truthrep { padding: var(--s-3); border: 1px solid var(--rule); background: var(--surface); }
 .chk-detail .calc { padding-left: 14px; color: var(--ink-2); font-size: 12px; }
-@media (max-width: 1023px) { .lab { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; align-content: start; overflow-y: auto; } .labcfg { border-right: 0; overflow: visible; } .labres { overflow: visible; } }
 
 /* ---------- one-step card ---------- */
 .storydock { position: absolute; left: var(--s-5); bottom: var(--s-5); z-index: 7; width: min(430px, calc(100% - 48px)); }
@@ -830,9 +814,6 @@ dialog.qr p { margin: 0; font: 500 var(--t-sm) var(--mono); color: var(--ink-2);
 .map > svg[data-guard='on'] .land { stroke: var(--kv400); stroke-width: 1.5; } /* stays on: a thin green outline */
 .gwave { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sw .knob, .sw .track, .land { transition-duration: 1ms; } }
-.labcfg .field { display: grid; gap: 3px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
-.labcfg .field small { font: 400 var(--t-xs)/1.4 var(--font); color: var(--ink-2); opacity: 0.85; max-width: 38ch; }
-.labcfg { gap: 2px; }
 /* guard ON: the whole switch is green (no warm mix) */
 .guardsw.on .track { background: var(--kv400); border-color: var(--kv400); }
 .guardsw.on .knob { background: var(--bg); }
@@ -908,7 +889,9 @@ button.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px;
 
   /* header */
   .hdr { height: var(--hdr-h); padding: env(safe-area-inset-top, 0px) var(--gut) 0; gap: var(--s-2); }
-  .brand { font-size: var(--t-md); flex-shrink: 0; }
+  .brand { font-size: var(--t-md); }
+  .brandwrap { gap: 4px; }
+  .brandico { width: 28px; height: 28px; }
   .hdr .guardsw { flex: 1 1 auto; min-width: 0; justify-content: center; min-height: 44px; }
   .guardsw .swlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .nav-toggle { width: 44px; height: 44px; flex-shrink: 0; }
@@ -959,20 +942,14 @@ button.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px;
   .meterview h3 { font-size: var(--t-md); }
   .meterview header p { display: none; }
   .meterview header .ghost { min-width: 44px; padding: 0; font-size: var(--t-lg); line-height: 1; }
-  .meterview .parts { font-size: var(--t-xs); }
-  .rothint { font-size: var(--t-xs); }
 
   /* Lab */
-  .lab > header { padding: 12px var(--gut); }
-  .lab h2 { font-size: var(--t-lg); }
-  .lab header p { font-size: var(--t-sm); }
-  .labcfg, .labres { padding-left: var(--gut); padding-right: var(--gut); }
-  .lab input[type='number'], .lab select { font-size: var(--t-md); min-height: 44px; } /* 16 px: iOS doesn't zoom on focus */
-  .lab .ghost, .lab header button { white-space: nowrap; }
   .tick { width: 32px; height: 32px; font-size: var(--t-xs); }
   .why ul { font-size: var(--t-xs); }
 }
-@media (max-width: 359px) { .guardsw .swstate { display: none; } } /* 320 px: the track colour + aria-checked carry the state */
+@media (max-width: 380px) { .hdr .sw { gap: 6px; } .guardsw .swlabel, .guardsw .swstate { letter-spacing: 0.04em; } } /* the shield mark takes ~32 px: keep the label whole */
+@media (max-width: 359px) { .guardsw .swstate { display: none; } }
+@media (max-width: 340px) { .brandico { width: 22px; height: 22px; } .brandwrap { gap: 3px; } .hdr { gap: 6px; } } /* 320 px: the track colour + aria-checked carry the state */
 
 /* landscape phones: the map keeps the left, the cards sit right */
 @media (max-width: 1023px) and (max-height: 500px) {
@@ -981,3 +958,191 @@ button.mrow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px;
   .storydock { left: auto; right: var(--gut); width: min(380px, 48vw); margin: 0; }
   .meterview { left: auto; width: min(380px, 48vw); margin: 0; }
 }
+
+/* desktop header: the tools sit in the bar (no hamburger) */
+@media (min-width: 1024px) { .hdr { gap: var(--s-4); } .hdr .brandwrap { margin-right: var(--s-4); } .hdr .ghost, .hdr .seg button { min-height: 36px; } }
+
+/* the attacker's text is a little smaller on phones (the strip beside the cluster is narrow) */
+@media (max-width: 1023px) { .attacker .atext { font-size: 9px; } .attacker .keytag { font-size: 8px; } }
+.attacker .acard { fill: var(--bg); stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* terminal drag: ease into the snap spot; map decoration pauses while a window is dragged */
+.termpos.snap { transition: transform 220ms var(--ease-out); }
+body.dragging .map { pointer-events: none; }
+body.dragging .map > svg .flowdash, body.dragging .map > svg .ring, body.dragging .map > svg .beacon { display: none; }
+body.dragging .map > svg .meter { animation: none; }
+
+
+/* ---------- close button, bigger (44 px target) ---------- */
+.xbtn { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 1px solid var(--rule-strong); background: transparent; color: var(--ink);
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 120ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .xbtn:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); } }
+.xbtn:active { transform: scale(0.95); }
+.xbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.meterview header { align-items: flex-start; }
+
+/* ---------- meter card: just the model, the name and the way into the extended view ---------- */
+.seemore { width: 100%; min-height: 44px; white-space: nowrap; background: var(--ink); color: var(--bg); border-color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .seemore:hover { color: var(--bg); background: color-mix(in oklch, var(--ink) 88%, var(--bg)); } }
+
+/* ---------- extended meter view ---------- */
+dialog.insp { position: fixed; inset: var(--s-5); margin: 0; width: auto; height: auto; max-width: none; max-height: none; padding: 0; overflow: hidden;
+  border: 1px solid var(--rule-strong); background: transparent; color: var(--ink); }
+dialog.insp[open] { display: block; animation: inspborder 380ms ease both; }
+/* the opaque ground is its own layer, so opening and closing only animate its opacity (cheap), never a shadow or a filter */
+.insp-shell::before { content: ''; position: absolute; inset: 0; background: var(--bg); animation: inspfade 380ms ease both; }
+.insp-side { position: relative; }
+dialog.insp::backdrop { background: oklch(14% 0.01 250 / 0.5); }
+/* the blur is the costly part: it is switched on only once everything has landed (class settled), and off again before anything moves */
+dialog.insp.settled::backdrop { backdrop-filter: blur(12px) saturate(0.85); -webkit-backdrop-filter: blur(12px) saturate(0.85); }
+@keyframes inspborder { from { border-color: transparent; } }
+@keyframes inspfade { from { opacity: 0; } }
+@keyframes inspup { from { opacity: 0; transform: translateY(10px); } }
+@keyframes inspside { from { opacity: 0; transform: translateX(28px); } }
+/* the meter moves first; the room around it arrives while it grows */
+dialog.insp::backdrop { animation: inspfade 420ms ease both; }
+.insp-stage::before { animation: inspfade 420ms ease both; }
+.insp-stage header, .insp-tools, .insp-hint { animation: inspup 420ms var(--ease-out) 260ms both; }
+.insp-side { animation: inspside 480ms var(--ease-out) 200ms both; }
+.insp-x { animation: inspfade 300ms ease 320ms both; }
+dialog.insp.morphing .insp-canvas { z-index: 5; will-change: transform; }
+/* while the extended view is up, the map behind the blur holds still: the blur would otherwise be recomputed on every animated frame */
+body:has(dialog.insp[open]) .map svg * { animation-play-state: paused !important; }
+dialog.insp.leaving { border-color: transparent; transition: border-color 400ms ease; }
+dialog.insp.leaving .insp-shell::before { opacity: 0; transition: opacity 400ms ease; }
+dialog.insp.leaving::backdrop { opacity: 0; transition: opacity 440ms ease; }
+dialog.insp.leaving .insp-stage::before, dialog.insp.leaving .insp-stage header, dialog.insp.leaving .insp-tools, dialog.insp.leaving .insp-hint, dialog.insp.leaving .insp-side, dialog.insp.leaving .insp-x { opacity: 0; transition: opacity 260ms ease; }
+@media (prefers-reduced-motion: reduce) { dialog.insp, dialog.insp *, dialog.insp::backdrop, dialog.insp .insp-stage::before, dialog.insp .insp-shell::before { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { dialog.insp::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: oklch(14% 0.01 250 / 0.94); } }
+.insp-shell { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 560px); }
+.insp-x { position: absolute; top: var(--s-3); right: var(--s-3); z-index: 3; background: var(--surface); }
+.insp-stage { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-width: 0; min-height: 0;
+  color: oklch(92% 0.005 250); }
+.insp-stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 38%, oklch(36% 0.012 250), oklch(21% 0.01 250)); }
+.insp-stage header { grid-row: 1; position: relative; z-index: 1; pointer-events: none; padding: var(--s-5) var(--s-5) 0; }
+.insp-stage h2 { margin: 0; font: 800 var(--t-xl)/1.1 var(--font); letter-spacing: -0.02em; }
+.insp-stage header p { margin: 6px 0 0; font: 400 var(--t-sm)/1.4 var(--font); color: oklch(76% 0.008 250); }
+.insp-canvas { position: absolute; inset: 0; z-index: 0; }
+.insp-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.insp-canvas canvas:active { cursor: grabbing; }
+.insp-canvas .m3dload { position: absolute; inset: 0; display: grid; place-items: center; color: oklch(76% 0.008 250); }
+.insp-tools { grid-row: 3; position: relative; z-index: 1; display: flex; gap: var(--s-2); flex-wrap: wrap; padding: 0 var(--s-5); }
+.insp-tools .ghost { min-height: 40px; color: oklch(90% 0.005 250); border-color: oklch(54% 0.01 250); background: oklch(27% 0.01 250 / 0.7); }
+.insp-tools .ghost.sq { min-width: 40px; padding: 0; font-size: var(--t-lg); }
+.insp-tools .ghost[aria-pressed='true'] { background: oklch(92% 0.005 250); color: oklch(22% 0.01 250); border-color: oklch(92% 0.005 250); }
+@media (hover: hover) and (pointer: fine) { .insp-tools .ghost:not([aria-pressed='true']):hover { border-color: oklch(90% 0.005 250); color: #fff; } }
+.insp-tools .ghost:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.insp-tools .ghost:focus-visible { outline-color: oklch(95% 0.005 250); }
+.insp-hint { grid-row: 4; position: relative; z-index: 1; pointer-events: none; margin: 0; padding: var(--s-3) var(--s-5) var(--s-4); font: 400 var(--t-xs)/1.4 var(--mono); color: oklch(72% 0.008 250); }
+/* the side column: the content scrolls up under a fixed footer and disappears into it */
+.insp-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--rule-strong); background: var(--surface); }
+.insp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--s-5) var(--s-6); scroll-padding-top: 64px; }
+.insp-side section { padding-top: var(--s-5); }
+.insp-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: 64px; margin: 0 calc(-1 * var(--s-5)); padding: 0 64px 0 var(--s-5); background: var(--surface); border-bottom: 1px solid var(--rule); }
+.insp-back { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--t-xs)/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.insp-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.insp-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
+.insp-facts li { display: grid; gap: 6px; align-content: start; padding: var(--s-4) var(--s-3); background: var(--surface); }
+.insp-facts b { font: 800 var(--t-lg)/1 var(--font); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.insp-facts span { font: 500 10px/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.insp-detail h2 { margin: 0; font: 800 var(--t-xl)/1.1 var(--font); letter-spacing: -0.02em; }
+.insp-tag { margin: 6px 0 0; font: 500 var(--t-xs)/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.insp-role { margin: var(--s-3) 0 var(--s-5); font: 400 var(--t-sm)/1.6 var(--font); color: var(--ink); max-width: 56ch; }
+.insp-group { margin-bottom: var(--s-4); }
+.insp-group .label { margin: 0 0 var(--s-2); }
+.insp-pgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.insp-pgrid button { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; min-height: 40px; padding: 8px 10px; text-align: left; border: 1px solid var(--rule); background: transparent; color: var(--ink);
+  font: 500 var(--t-xs)/1.3 var(--font); transition: border-color 150ms ease, background-color 150ms ease; }
+.insp-pgrid button i { flex-shrink: 0; width: 8px; height: 8px; background: var(--alert); }
+@media (hover: hover) and (pointer: fine) { .insp-pgrid button:hover { border-color: var(--ink-2); } }
+.insp-pgrid button.on { border-color: var(--ink); background: var(--surface-2); }
+.insp-pgrid button.hot { border-color: var(--alert); }
+.insp-pgrid button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.insp-acc { border-bottom: 1px solid var(--rule); }
+.insp-accs { border-top: 1px solid var(--rule); }
+.insp-acc summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 48px; cursor: pointer; list-style: none; font: 600 var(--t-sm)/1.3 var(--font); }
+.insp-acc summary::-webkit-details-marker { display: none; }
+.insp-acc summary::after { content: '+'; flex-shrink: 0; font: 400 var(--t-lg)/1 var(--mono); color: var(--ink-2); }
+.insp-acc[open] summary::after { content: '−'; }
+.insp-acc summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.insp-acc .insp-dl { padding-bottom: var(--s-3); }
+.insp-acc .insp-dl > div:last-child { border-bottom: 0; }
+.insp-side h3 { margin: 0 0 var(--s-3); font: 500 var(--t-xs)/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.insp-dl { margin: 0; display: grid; }
+.insp-dl > div { display: grid; grid-template-columns: minmax(96px, 34%) minmax(0, 1fr); gap: var(--s-3); padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.insp-dl dt { font: 500 var(--t-xs)/1.5 var(--mono); letter-spacing: 0.04em; color: var(--ink-2); }
+.insp-dl dd { margin: 0; font: 400 var(--t-sm)/1.5 var(--font); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.insp-doc { flex: none; display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); align-items: center; padding: var(--s-5); background: var(--surface); border-top: 1px solid var(--rule-strong); box-shadow: 0 -16px 24px -12px rgb(0 0 0 / 0.35); }
+.insp-doc a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: var(--ink); font: 500 var(--t-sm)/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid var(--rule-strong); transition: border-color 150ms ease; }
+.insp-doc a:first-child { flex: 1 1 auto; }
+@media (hover: hover) and (pointer: fine) { .insp-doc a:hover { border-color: var(--ink); } }
+.insp-doc a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.insp-src { margin: var(--s-5) 0 0; max-width: 60ch; font: 400 var(--t-xs)/1.5 var(--font); color: var(--ink-2); }
+@media (max-width: 900px) {
+  dialog.insp { inset: 0; border: 0; }
+  .insp-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(280px, 48dvh) minmax(0, 1fr); }
+  .insp-side { border-left: 0; border-top: 1px solid var(--rule-strong); }
+  .insp-scroll { padding-inline: var(--s-4); }
+  .insp-doc { padding: var(--s-3) var(--s-4); }
+  .insp-bar { margin-inline: calc(-1 * var(--s-4)); padding-left: var(--s-4); }
+  .insp-stage header { padding: var(--s-3) 64px 0 var(--s-4); }
+  .insp-stage h2 { font-size: var(--t-lg); }
+  .insp-stage header p, .insp-hint { display: none; }
+  .insp-tools { padding: 0 var(--s-4) var(--s-3); }
+  .insp-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+/* step card dock (desktop): bottom-left by default, or snapped into another corner, below the corner overlays */
+@media (min-width: 1024px) {
+  .storydock { transition: transform 300ms var(--ease-out); }
+  .storydock.s-tr { left: auto; right: var(--s-5); bottom: auto; top: 136px; }
+  .storydock.s-tl { bottom: auto; top: 148px; }
+  .storydock.s-br { left: auto; right: var(--s-5); }
+}
+@media (prefers-reduced-motion: reduce) { .storydock { transition: none; } }
+
+/* the terminal, docked in the right column's lower corner */
+/* the corner itself is the terminal: edge to edge, from below the guard panel down to the bottom of the screen */
+.sideterm { flex: 1 1 0; min-height: 200px; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--term-bg); color: var(--term-ink); border-top: 1px solid var(--rule-strong); }
+/* Windows Terminal chrome: a darker title row, the active tab in the terminal's own colour, caption buttons on the right */
+.side { position: relative; }
+.stbar { display: flex; align-items: flex-end; height: 38px; padding-left: 8px; background: #17181d; user-select: none; }
+.wtab { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 10px; border-radius: 6px 6px 0 0; background: var(--term-bg); color: var(--term-ink); font: 400 12px/1 var(--font); white-space: nowrap; }
+.wtab b { font: 700 11px/1 var(--mono); color: var(--term-blue); }
+.stbar .tstate { align-self: center; margin-left: 10px; }
+.wctl { display: flex; align-self: stretch; margin-left: auto; }
+.wctl button { width: 46px; height: 100%; display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: var(--term-ink); transition: background-color 120ms ease; }
+.wctl svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+@media (hover: hover) and (pointer: fine) { .wctl button:hover { background: oklch(100% 0 0 / 0.08); } .wctl button.x:hover { background: #c42b1c; color: #fff; } }
+.wctl button:active { background: oklch(100% 0 0 / 0.14); }
+.wctl button.x:active { background: #b3271a; color: #fff; }
+.wctl button:focus-visible { outline: 2px solid var(--term-blue); outline-offset: -2px; }
+.sideterm.min { flex: 0 0 auto; min-height: 0; margin-top: auto; }
+.sideterm.max { position: absolute; inset: 0; z-index: 6; }
+.sideterm .termbody { min-height: 0; }
+/* the navbar button points here: two quick green pulses */
+.sideterm.flash { animation: termflash 1.3s var(--ease-out) 1; }
+@keyframes termflash { /* inset: the corner has no room around it for an outer glow */
+  0%, 100% { box-shadow: inset 0 0 0 0 transparent; }
+  15%, 55% { box-shadow: inset 0 0 0 3px var(--term-blue), inset 0 0 40px 6px color-mix(in oklch, var(--term-blue) 30%, transparent); }
+  35% { box-shadow: inset 0 0 0 1px var(--term-blue); }
+}
+@media (prefers-reduced-motion: reduce) { .sideterm.flash { animation: none; outline: 2px solid var(--term-blue); } }
+/* the meter card takes the map's right edge: the step card steps left of it instead of hiding underneath */
+@media (min-width: 1024px) { .map:has(.meterview.on) .storydock:is(.s-tr, .s-br) { right: calc(380px + 2 * var(--s-5)); } }
+
+/* the three impact figures share one grid: numbers right-aligned in a common column, labels all start on the same line */
+.human { grid-template-columns: auto 1fr; column-gap: var(--s-4); row-gap: var(--s-2); align-items: baseline; }
+.human > div { display: contents; }
+.human b { justify-self: end; }
+
+/* right column, tighter, so the terminal corner below gets ~100 px more room */
+@media (min-width: 1024px) {
+  .side > .cell { padding-block: var(--s-4); }
+  .side .hz { font-size: clamp(4rem, 6.6vw, 8.5rem); margin: var(--s-2) 0 var(--s-4); }
+  .side .hint { margin-bottom: var(--s-4); }
+  .side .human b { font-size: 1.5rem; }
+  .side .tech { margin-top: var(--s-4); }
+  .side .checks span { padding: 5px 0; }
+}
+@media (min-width: 1024px) and (max-height: 860px) { .side .hz { font-size: clamp(3.5rem, 5.6vw, 6.5rem); } }

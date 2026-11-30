@@ -66,7 +66,20 @@ const CARD_H = 84; // phone step card height: keep in sync with --card-h in styl
 const FIT_TO = { type: 'GeometryCollection', geometries: [borders.md, { type: 'MultiPoint', coordinates: BUSES.map((b) => [b.lon, b.lat]) }] } as unknown as GeoPermissibleObjects;
 const NUDGE_PHONE: Record<string, [number, number]> = { 'CHI-STR': [-20, 14], 'STR-BAL': [-4, -20] }; // keeps letters off nodes and town labels
 
-// a label anchored at a world point that keeps its screen size at any zoom (counter-scaled by --inv)
+// The labels' counter-scale, the meters' size and the dive fade are written onto the few elements that use them. As CSS variables on the
+// world group they restyled all ~3,300 map elements every frame, about half the frame budget of a camera move. `fresh` only fills in
+// elements React mounted since the last zoom.
+function applyZoom(g: SVGGElement, k: number, rel: number, fresh = false) {
+  const inv = `scale(${1 / k})`, msz = `scale(${Math.max(1, Math.min(2, rel))})`, dive = Math.max(0, Math.min(1, (k - 3) / 3));
+  const q = fresh ? ':not([transform])' : '';
+  g.querySelectorAll(`.ns${q}`).forEach((n) => n.setAttribute('transform', inv));
+  g.querySelectorAll(`.msz${q}`).forEach((n) => n.setAttribute('transform', msz));
+  // the meter layer appears without a fade: changing the opacity of its ~3,000 elements cost Safari ~110 ms on the first frame
+  g.querySelectorAll<SVGGElement>('.dive').forEach((n) => { n.style.visibility = k > DIVE_K ? 'inherit' : 'hidden'; });
+  g.querySelectorAll<SVGGElement>('.nat').forEach((n) => { n.style.opacity = String(1 - dive); });
+}
+
+// a label anchored at a world point that keeps its screen size at any zoom (counter-scaled by applyZoom)
 function At({ p, cls, children, onClick, label }: { p: Pt; cls?: string; children: React.ReactNode; onClick?: () => void; label?: string }) {
   return (
     <g transform={`translate(${p[0]},${p[1]})`} className={cls}
@@ -76,37 +89,47 @@ function At({ p, cls, children, onClick, label }: { p: Pt; cls?: string; childre
   );
 }
 
-// The step card's dock: drag it by its grip anywhere over the map; double-click the grip to put it back.
-function DraggableDock({ right, active, children }: { right: boolean; active: boolean; children: React.ReactNode }) {
+// The step card's dock. Every story starts in the map's bottom-left corner; drag it by its grip and on release it snaps to the
+// nearest corner, so it never ends up parked over the middle of the map. Double-click the grip to send it back.
+type Spot = 'tl' | 'tr' | 'bl' | 'br';
+function DraggableDock({ active, children }: { active: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [off, setOff] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
-  const clamp = (x: number, y: number) => {
-    const el = ref.current, map = el?.parentElement?.parentElement;
-    if (!el || !map) return { x, y };
-    const m = map.getBoundingClientRect(), r = el.getBoundingClientRect();
-    const bx = r.left - off.x, by = r.top - off.y; // where the dock sits with no offset
-    return { x: Math.min(Math.max(x, m.left + 8 - bx), m.right - 8 - r.width - bx), y: Math.min(Math.max(y, m.top + 8 - by), m.bottom - 8 - r.height - by) };
-  };
+  const [spot, setSpot] = useState<Spot>('bl');
+  useEffect(() => { if (!active) setSpot('bl'); }, [active]); // the next story starts in the corner again
+  const drag = useRef<{ sx: number; sy: number } | null>(null);
+  const from = useRef<DOMRect | null>(null); // where the card was when released, so the snap can glide from there
   const down = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { sx: e.clientX, sy: e.clientY, ox: off.x, oy: off.y };
+    ref.current!.style.transition = 'none'; // follow the pointer exactly; the snap glide turns it back on
+    drag.current = { sx: e.clientX, sy: e.clientY };
   };
   const move = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = drag.current; if (!d) return;
-    const p = clamp(d.ox + e.clientX - d.sx, d.oy + e.clientY - d.sy);
-    ref.current!.style.transform = `translate(${p.x}px, ${p.y}px)`; // 1:1 with the pointer, no React render
+    ref.current!.style.transform = `translate(${e.clientX - d.sx}px, ${e.clientY - d.sy}px)`; // 1:1 with the pointer, no React render
   };
-  const up = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const d = drag.current; if (!d) return;
-    setOff(clamp(d.ox + e.clientX - d.sx, d.oy + e.clientY - d.sy));
+  const go = (next: Spot) => { from.current = ref.current!.getBoundingClientRect(); ref.current!.style.transform = ''; if (next === spot) glide(); else setSpot(next); };
+  const up = () => {
+    if (!drag.current) return;
     drag.current = null;
+    const el = ref.current!, map = el.parentElement!.parentElement!.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const cx = (r.left + r.width / 2 - map.left) / map.width, cy = (r.top + r.height / 2 - map.top) / map.height;
+    go(`${cy < 0.5 ? 't' : 'b'}${cx < 0.5 ? 'l' : 'r'}` as Spot);
   };
+  // FLIP: jump to the new spot, then animate from where the card was released
+  const glide = () => {
+    const el = ref.current, a = from.current; if (!el || !a) return;
+    from.current = null;
+    const b = el.getBoundingClientRect();
+    el.style.transition = 'none'; el.style.transform = `translate(${a.left - b.left}px, ${a.top - b.top}px)`;
+    void el.offsetWidth;
+    el.style.transition = ''; el.style.transform = '';
+  };
+  useLayoutEffect(glide, [spot]);
   return (
-    <div ref={ref} className={`storydock ${right && !(off.x || off.y) ? 'right' : ''} ${off.x || off.y ? 'moved' : ''}`} style={{ transform: `translate(${off.x}px, ${off.y}px)` }}>
+    <div ref={ref} className={`storydock s-${spot}`}>
       {active && (
-        <button className="grip" aria-label="Move the step card" title="Drag to move · double-click to reset"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => setOff({ x: 0, y: 0 })}>
+        <button className="grip" aria-label="Move the step card" title="Drag to a corner · double-click to put it back"
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => go('bl')}>
           <i /><i /><i /><i /><i /><i />
         </button>
       )}
@@ -167,7 +190,7 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
   kDiveRef.current = kDive;
   dcPts.current = CONCENTRATORS.map((c) => P(c.lon, c.lat));
 
-  // Zoom/pan writes straight to the DOM: the transform, the label counter-scale (--inv) and the dive state.
+  // Zoom/pan writes straight to the DOM: the transform, the label counter-scale and the dive state.
   // React only re-renders when the dive threshold is crossed, so dragging stays smooth.
   useEffect(() => {
     const svg = select(svgRef.current!);
@@ -176,15 +199,13 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
       .on('zoom', (e) => {
         const g = worldRef.current!, k = e.transform.k;
         g.setAttribute('transform', e.transform.toString());
-        g.style.setProperty('--inv', String(1 / k));
-        g.style.setProperty('--dive', String(Math.max(0, Math.min(1, (k - 3) / 3))));
         kRef.current = k;
+        applyZoom(g, k, k / kDiveRef.current);
         svgRef.current!.classList.toggle('dived', k > DIVE_K);
         // meters grow (up to 2.6x) as you zoom past the city view; labels appear when deep
         const rel = k / kDiveRef.current;
-        g.style.setProperty('--msz', String(Math.max(1, Math.min(2, rel))));
         svgRef.current!.classList.toggle('deep', rel > 2);
-        setDiveOn(k > DIVE_K);
+        if (!svgRef.current!.classList.contains('flying')) setDiveOn(k > DIVE_K); // during a flight the panels update once it lands
         // a hand zoom across a threshold updates the app's zoom state, so the buttons always match the view
         const cur = engineRef.current.get().zoom;
         const want = k <= DIVE_K ? 'national' : rel > 1.9 || (cur === 'cluster' && rel > 1.6) ? 'cluster' : 'chisinau';
@@ -203,6 +224,7 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
     zoomRef.current = z;
     return () => { svg.on('.zoom', null); };
   }, []);
+  useLayoutEffect(() => { const g = worldRef.current; if (g) applyZoom(g, kRef.current, kRef.current / kDiveRef.current, true); }); // new labels/meters get the current scale before paint
   // on phones the dive frames the network closer than the desktop cap: a pinch must not snap back to 40x
   useEffect(() => { zoomRef.current?.scaleExtent([0.8, phone ? 400 : 40]); }, [phone]);
 
@@ -225,8 +247,27 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
     return () => cancelAnimationFrame(raf);
   }, [s.mode]);
 
-  // The camera follows the engine's zoom state (the dive).
-  useEffect(() => {
+  // The cluster camera. The strip left of the meters (LANE) stays empty: the attacker, its credentials and the key live there.
+  const LANE = phone ? 72 : 170;
+  const clusterFrame = (n: number) => {
+    const c = CONCENTRATORS[n];
+    const pts = [P(c.lon, c.lat), ...WAVES[n].order.map((i) => P(METERS[i].lon, METERS[i].lat))];
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const top = phone ? (land ? 60 : 176) : 96, bottom = phone ? phoneBottom : 200;
+    const left = phone ? 16 + LANE : LANE + 24, right = phone ? phoneRight : s.meterOpen ? 350 : 140;
+    const k = Math.min((size.w - left - right) / (x1 - x0 || 1), (size.h - top - bottom) / (y1 - y0 || 1));
+    const tx = left + (size.w - left - right) / 2, ty = top + (size.h - top - bottom) / 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    return {
+      k, top, bottom, target: zoomIdentity.translate(tx, ty).scale(k).translate(-cx, -cy),
+      toWorld: (sx: number, sy: number): Pt => [(sx - tx) / k + cx, (sy - ty) / k + cy],
+      screenX: (wx: number) => (wx - cx) * k + tx,
+      screenY: (wy: number) => (wy - cy) * k + ty,
+    };
+  };
+
+  // The camera follows the engine's zoom state (the dive). A layout effect, so the move starts in the frame the click renders, not one later.
+  useLayoutEffect(() => {
     if (!size.w || !zoomRef.current) return;
     if (userZoom.current) { userZoom.current = false; return; }
     const svg = select(svgRef.current!);
@@ -234,14 +275,7 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
     if (s.zoom === 'chisinau') {
       target = zoomIdentity.translate(diveBox.sx, diveBox.sy).scale(diveBox.k).translate(-diveBox.cx, -diveBox.cy);
     } else if (s.zoom === 'cluster') {
-      const c = CONCENTRATORS[s.clusterN];
-      const pts = [P(c.lon, c.lat), ...WAVES[s.clusterN].order.map((i) => P(METERS[i].lon, METERS[i].lat))];
-      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const top = phone ? (land ? 60 : 176) : 96, bottom = phone ? phoneBottom : 200, side = phone ? 16 : 140;
-      const right = phone ? phoneRight : s.meterOpen ? 350 : side;
-      const k = Math.min((size.w - side - right) / (x1 - x0 || 1), (size.h - top - bottom) / (y1 - y0 || 1));
-      target = zoomIdentity.translate(side + (size.w - side - right) / 2, top + (size.h - top - bottom) / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+      target = clusterFrame(s.clusterN).target;
     } else if (phone && s.step) {
       // national view during the story (the cascade): frame the grid above the step card
       const [[x0, y0], [x1, y1]] = path.bounds(FIT_TO);
@@ -249,7 +283,10 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
       const k = Math.min(1, (size.w - 16 - phoneRight) / (x1 - x0 || 1), (size.h - top - bottom) / (y1 - y0 || 1));
       target = zoomIdentity.translate(16 + (size.w - 16 - phoneRight) / 2, top + (size.h - top - bottom) / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
     }
-    const sel = reduce() ? svg : svg.transition().duration(1100).ease(easeCubicInOut);
+    // while the camera flies, `flying` drops what nobody can read in motion (meter labels, hit areas, ping rings): Safari repaints the whole SVG every frame
+    const el = svgRef.current!, fly = !reduce();
+    el.classList.toggle('flying', fly);
+    const sel = fly ? svg.transition().duration(850).ease(easeCubicInOut).on('end.fly interrupt.fly', () => { el.classList.remove('flying'); setDiveOn(kRef.current > DIVE_K); }) : svg;
     (sel as any).call(zoomRef.current.transform, target);
   }, [s.zoom, s.clusterN, s.meterOpen, size.w, size.h, proj, diveBox, path, phone, land, phoneBottom, phoneRight, !!s.step]);
 
@@ -349,7 +386,7 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
       <At key={b.id} p={P(b.lon, b.lat)} cls={`bus ${isChi ? 'clickable' : ''}`}
         onClick={isChi ? goChisinau : undefined} label={isChi ? t(L, 'zoomIn') : undefined}>
         {isChi && <circle className="hit" r={18} />}
-        {isChi && !diveOn && <circle className="beacon" r={9} />}
+        {isChi && <circle className="beacon" r={9} />}
         <circle className={`node ${b.kind} ${dark ? 'dark' : ''} ${isChi && s.stage >= 4 && s.phase !== 'blocked' ? 'lied' : ''}`} r={md || b.id === 'ISA' ? (big ? 6 : 4.5) : 2.5} />
         {(!phone || md || b.id === 'ISA') && (
           <text className={`nlabel ${md || b.id === 'ISA' ? 'md' : ''}`} x={dx} y={dy} textAnchor={anchor}>{phone && b.id === 'CERS' ? 'CERS' : b.name}</text>
@@ -414,11 +451,18 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
           const bad = (i === s.target.dc && s.phase !== 'idle' && s.cstage >= 5) || (s.stage >= 3 && s.owned.includes(i));
           return <line key={c.id} className={`plc ${bad ? 'bad' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2} />;
         })}
-        {WAVES.flatMap((w, dc) => w.edges.filter(([u, v]) => !phone || ((u < 0 || u % 2 === 0) && v % 2 === 0)).map(([u, v]) => {
-          const pa = u === -1 ? P(CONCENTRATORS[dc].lon, CONCENTRATORS[dc].lat) : P(METERS[u].lon, METERS[u].lat);
-          const pb = P(METERS[v].lon, METERS[v].lat);
-          return <line key={`${dc}:${u}:${v}`} data-e={`${dc}:${u}:${v}`} className={`meshl ${dc === s.clusterN ? 'c3' : ''}`} x1={pa[0]} y1={pa[1]} x2={pb[0]} y2={pb[1]} />;
-        }))}
+        {(() => {
+          const E = WAVES.flatMap((w, dc) => w.edges.filter(([u, v]) => !phone || ((u < 0 || u % 2 === 0) && v % 2 === 0)).map(([u, v]) => {
+            const pa = u === -1 ? P(CONCENTRATORS[dc].lon, CONCENTRATORS[dc].lat) : P(METERS[u].lon, METERS[u].lat);
+            return { dc, u, v, pa, pb: P(METERS[v].lon, METERS[v].lat) };
+          }));
+          // the same mesh as two plain paths, shown only while the camera flies: Safari paints 2 shapes instead of 364 lines
+          const d = (mine: boolean) => E.filter((e) => (e.dc === s.clusterN) === mine).map(({ pa, pb }) => `M${pa[0].toFixed(1)},${pa[1].toFixed(1)}L${pb[0].toFixed(1)},${pb[1].toFixed(1)}`).join('');
+          return <>
+            {E.map(({ dc, u, v, pa, pb }) => <line key={`${dc}:${u}:${v}`} data-e={`${dc}:${u}:${v}`} className={`meshl ${dc === s.clusterN ? 'c3' : ''}`} x1={pa[0]} y1={pa[1]} x2={pb[0]} y2={pb[1]} />)}
+            <path className="meshfly c3" d={d(true)} /><path className="meshfly" d={d(false)} />
+          </>;
+        })()}
         {meterIdx.map((m) => {
           const i = METERS.indexOf(m);
           const [x, y] = P(m.lon, m.lat);
@@ -436,35 +480,6 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
             </g>
           );
         })}
-        {/* the attacker, at cluster level */}
-        {s.zoom === 'cluster' && s.clusterN === s.target.dc && s.cstage >= 1 && !s.quarantined && (() => {
-          const o = s.via === 'optical';
-          const T = s.target;
-          const p = o ? P(METERS[T.node].lon, METERS[T.node].lat) : P(CONCENTRATORS[T.dc].lon, CONCENTRATORS[T.dc].lat);
-          return (
-            <At p={p} cls="attacker">
-              <g transform={o ? 'translate(-62,0)' : 'translate(-84,-54)'}>
-                <path className="laptop" d="M-13-8h26v15h-26zM-18 8h36l-4 4h-28z" />
-                <text className="atext" y={26} textAnchor="middle">{t(L, 'attacker')}</text>
-                {s.cstage >= 2 && <text className="atext mono" y={-16} textAnchor="middle">{o ? 'IEC 62056-21 · 00000000' : `ssh admin@10.20.${s.target.dc + 1}.1`}</text>}
-              </g>
-              {s.cstage >= 2 && <path className="beam" d={o ? 'M-44 0H-16' : 'M-66 -48Q-40 -40 -12 -8'} />}
-              {s.cstage >= 3 && (
-                <g className="keyglyph" transform={o ? 'translate(-32,-18)' : 'translate(-34,-30)'}>
-                  {/* a proper key: bow with a hole, shaft, two bits */}
-                  <g className="keyshape">
-                    <circle cx={-8} r={5.6} />
-                    <rect x={-3.5} y={-1.6} width={15} height={3.2} rx={0.8} />
-                    <rect x={7.4} y={1.2} width={1.9} height={3.6} rx={0.4} />
-                    <rect x={10.2} y={1.2} width={1.9} height={2.6} rx={0.4} />
-                    <circle className="keyhole" cx={-8} r={2.1} />
-                  </g>
-                  <text className="keytag" x={-14} y={-9}>3A9F…C21E</text>
-                </g>
-              )}
-            </At>
-          );
-        })()}
         {CONCENTRATORS.map((c, i) => {
           const bad = (i === s.target.dc && s.phase !== 'idle' && (s.cstage >= 5 || (s.via === 'gsm' && s.cstage >= 2))) || (s.stage >= 3 && s.owned.includes(i));
           return (
@@ -481,6 +496,55 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
             <text className="nlabel md" x={12} y={-10}>{p.name}</text>
           </At>
         ))}
+        {/* the attacker, at cluster level: parked in the empty strip beside the cluster, beam drawn to its target */}
+        {s.zoom === 'cluster' && s.clusterN === s.target.dc && s.cstage >= 1 && !s.quarantined && (() => {
+          const o = s.via === 'optical';
+          const T = s.target;
+          const p = o ? P(METERS[T.node].lon, METERS[T.node].lat) : P(CONCENTRATORS[T.dc].lon, CONCENTRATORS[T.dc].lat);
+          const fr = clusterFrame(s.clusterN);
+          // the card sits as near the target's height as it can without covering a substation or another cluster's marker
+          const marks = [...Object.values(LOCAL).map((l) => P(l.lon, l.lat)), ...CONCENTRATORS.map((c) => P(c.lon, c.lat)), P(busById.CHI.lon, busById.CHI.lat)]
+            .map((m) => [fr.screenX(m[0]), fr.screenY(m[1])]);
+          const want = fr.screenY(p[1]), lo = fr.top + (phone ? 44 : 56), hi = Math.max(lo, size.h - fr.bottom - 70);
+          let ly = Math.min(hi, Math.max(lo, want)), best = Infinity;
+          for (let y0 = lo; ; y0 += 4) {
+            const y = Math.min(y0, hi); // the last step lands exactly on the end of the range
+            const clash = marks.filter(([mx, my]) => mx > -8 && mx < LANE + 90 && my > y - 52 && my < y + 86).length;
+            const score = clash * 1000 + Math.abs(y - want);
+            if (score < best) { best = score; ly = y; }
+            if (y >= hi) break;
+          }
+          const pa = fr.toWorld(12 + LANE / 2, ly);
+          const x1 = pa[0] + 26 / fr.k, dx = p[0] - x1, dy = p[1] - pa[1], len = Math.hypot(dx, dy) || 1, cut = (o ? 10 : 13) / fr.k;
+          const creds = o ? ['IEC 62056-21', '00000000'] : ['ssh admin@', `10.20.${T.dc + 1}.1`];
+          return (
+            <g className="attacker">
+              {s.cstage >= 2 && <line className="beam" x1={x1} y1={pa[1]} x2={p[0] - (dx / len) * cut} y2={p[1] - (dy / len) * cut} vectorEffect="non-scaling-stroke" />}
+              <At p={pa}>
+                <rect className="acard" x={-LANE / 2} y={s.cstage >= 2 ? -44 : -18} width={LANE} height={s.cstage >= 3 ? 108 : s.cstage >= 2 ? 78 : 52} />
+                <path className="laptop" d="M-13-8h26v15h-26zM-18 8h36l-4 4h-28z" />
+                <text className="atext" y={24} textAnchor="middle">{t(L, 'attacker')}</text>
+                {s.cstage >= 2 && <>
+                  <text className="atext mono" y={-31} textAnchor="middle">{creds[0]}</text>
+                  <text className="atext mono" y={-20} textAnchor="middle">{creds[1]}</text>
+                </>}
+                {s.cstage >= 3 && (
+                  <g className="keyglyph" transform="translate(0 41)">
+                    {/* a proper key: bow with a hole, shaft, two bits */}
+                    <g className="keyshape">
+                      <circle cx={-8} r={5.6} />
+                      <rect x={-3.5} y={-1.6} width={15} height={3.2} rx={0.8} />
+                      <rect x={7.4} y={1.2} width={1.9} height={3.6} rx={0.4} />
+                      <rect x={10.2} y={1.2} width={1.9} height={2.6} rx={0.4} />
+                      <circle className="keyhole" cx={-8} r={2.1} />
+                    </g>
+                    <text className="keytag" x={0} y={18} textAnchor="middle">3A9F…C21E</text>
+                  </g>
+                )}
+              </At>
+            </g>
+          );
+        })()}
         <g ref={packetsRef} />
       </g>
 
@@ -502,7 +566,6 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
           <At key={pl.n} p={P(pl.lon, pl.lat)} cls={`plant ${pl.kind}`}>
             <g transform="translate(-14,10)">
               {pl.kind === 'thermal' && <path d="M-6 5V-1l3-2.5V-1l3-2.5V-1l3-2.5V-8h2V5Z" />}
-              {pl.kind === 'hydro' && <path d="M0-7C3-3 5-1 5 1.5a5 5 0 0 1-10 0C-5-1-3-3 0-7Z" />}
               {pl.kind === 'wind' && <g><path d="M0 0V-7M0 0l6 3.5M0 0l-6 3.5" /><circle r={1.4} /></g>}
             </g>
           </At>
@@ -575,7 +638,7 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
       </g>
       {renderBus(busById.CHI)}
     </>
-  ), [s.flow, s.fake, s.out, s.tripped, s.compromised, s.quarantined, s.phase, s.stage, s.cstage, s.via, s.zoom, s.clusterN, s.target, s.owned, L, proj, phone, kDive, meterIdx, diveOn]);
+  ), [s.flow, s.fake, s.out, s.tripped, s.compromised, s.quarantined, s.phase, s.stage, s.cstage, s.via, s.zoom, s.clusterN, s.target, s.owned, L, proj, phone, kDive, meterIdx]);
 
   const darkBuses = MD_BUSES.filter((b) => s.flow.served[b.id] < 1);
 
@@ -626,7 +689,7 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
             </div>
           ) : null}
         </div>
-        <DraggableDock right={!diveOn} active={!!s.step}><StoryPanel s={s} engine={engine} compact={phone} /></DraggableDock>
+        <DraggableDock active={!!s.step}><StoryPanel s={s} engine={engine} compact={phone} /></DraggableDock>
         {/* zoom navigation adapts to where you are */}
         <div className="zoomnav">
           {s.zoom === 'national' && !diveOn && (

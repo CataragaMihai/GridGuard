@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Engine, SimState, LogLine } from '../sim/engine.ts';
 import { METER_LIE } from '../sim/engine.ts';
 import { LINES, BUSES, busById } from '../sim/grid.ts';
@@ -145,9 +145,6 @@ export function renderLine(l: LogLine, lang: Lang) {
   if (l.raw !== undefined) return l.raw; // commands, and GridGuard's own computed lines
   const p = l.p && Object.fromEntries(Object.entries(l.p).map(([k, v]) => [k, typeof v === 'number' && k !== 'k' && k !== 'total' && k !== 'm' && k !== 'c' ? fmt(lang, v, 0) : v]));
   const txt = t(lang, l.k, p);
-  if (l.tone === 'head') return `━━ ${t(lang, 'stepWord')} ${l.p?.k}/${l.p?.total} · ${txt}`;
-  if (l.tone === 'what') return `→ ${txt}`;
-  if (l.tone === 'how') return `   ${t(lang, 'howWord')}: ${txt}`;
   return txt;
 }
 
@@ -240,116 +237,6 @@ export function TerminalBody({ s, engine, chips = false, onRun }: { s: SimState;
         {!val && !running && <div className="tl dim hintline">{t(L, 'tryHint')}</div>}
       </div>
     </>
-  );
-}
-
-// Desktop: a macOS-style terminal window floating over the map. It lives behind the navbar's terminal button:
-// red slides it off the bottom of the screen, yellow shrinks it back into the button, green maximises it.
-export type TermState = 'open' | 'closed' | 'min';
-export function TerminalWindow({ s, engine, state, setState }: { s: SimState; engine: Engine; state: TermState; setState: (v: TermState) => void }) {
-  const L = s.lang;
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const [max, setMax] = useState(false);
-  const [origin, setOrigin] = useState('50% 0%');
-  const drag = useRef<{ dx: number; dy: number } | null>(null);
-  const outer = useRef<HTMLDivElement>(null);
-
-  // Default spot: top-right of the map, over Ukraine (the only corner clear of the national story).
-  // Re-checked on every open and on resize, so the window can never open off-screen.
-  const place = (keep: boolean) => {
-    const map = document.querySelector('.map') as HTMLElement | null;
-    if (!map) return;
-    const r = map.getBoundingClientRect();
-    const w = innerWidth >= 1600 ? 560 : 440, h = innerWidth >= 1600 ? 340 : 280;
-    setPos((p) => {
-      const ok = keep && p && p.x >= 0 && p.y >= 56 && p.x + w <= innerWidth && p.y + 40 <= innerHeight;
-      return ok ? p : { x: Math.round(Math.max(8, r.right - w - 20)), y: Math.round(Math.min(r.top + 72, innerHeight - h - 8)) };
-    });
-  };
-  useLayoutEffect(() => { place(true); }, [state]);
-  useEffect(() => {
-    const f = () => place(true);
-    addEventListener('resize', f);
-    return () => removeEventListener('resize', f);
-  }, []);
-
-  // yellow/minimise shrinks toward the navbar button
-  useLayoutEffect(() => {
-    const btn = document.querySelector('.termbtn') as HTMLElement | null;
-    if (!btn || !pos) return;
-    const b = btn.getBoundingClientRect();
-    const x = max ? 24 : pos.x, y = max ? 80 : pos.y;
-    setOrigin(`${b.left + b.width / 2 - x}px ${b.top + b.height / 2 - y}px`);
-  }, [pos, max, state]);
-
-  useEffect(() => {
-    if (state !== 'open') return;
-    const id = requestAnimationFrame(() => (outer.current?.querySelector('input') as HTMLInputElement | null)?.focus());
-    return () => cancelAnimationFrame(id);
-  }, [state]);
-
-  const clamp = (x: number, y: number) => {
-    const w = outer.current?.firstElementChild instanceof HTMLElement ? outer.current.firstElementChild.offsetWidth : 520;
-    return { x: Math.min(Math.max(8, x), innerWidth - w - 8), y: Math.min(Math.max(64, y), innerHeight - 52) };
-  };
-  const down = (e: RPointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button') || !pos) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (max) {
-      // like macOS: grabbing a maximised window restores it under the pointer, at the same relative spot on the bar
-      const bar = e.currentTarget.getBoundingClientRect();
-      const w = innerWidth >= 1600 ? 560 : 440;
-      const dx = ((e.clientX - bar.left) / bar.width) * w, dy = e.clientY - bar.top;
-      const p = { x: e.clientX - dx, y: e.clientY - dy };
-      setMax(false);
-      setPos(p);
-      drag.current = { dx, dy };
-      return;
-    }
-    drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
-  };
-  const move = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
-    const p = clamp(e.clientX - drag.current.dx, e.clientY - drag.current.dy);
-    outer.current!.style.transform = `translate(${p.x}px, ${p.y}px)`; // 1:1 with the pointer, no React render
-  };
-  const up = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
-    setPos(clamp(e.clientX - drag.current.dx, e.clientY - drag.current.dy));
-    drag.current = null;
-  };
-
-  if (!pos) return null;
-  const at = max ? { x: 24, y: 80 } : pos;
-  return (
-    <div ref={outer} className="termpos" style={{ transform: `translate(${at.x}px, ${at.y}px)` }}>
-      <div className={`termwin ${max ? 'max' : ''} ${state}`} role="dialog" aria-label={t(L, 'console')} aria-hidden={state !== 'open'}
-        style={{ transformOrigin: origin }} {...({ inert: state !== 'open' ? '' : undefined } as object)}>
-        <div className="termbar" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-          onDoubleClick={() => setMax(!max)}>
-          <span className="lights">
-            <button className="tl-red" aria-label={t(L, 'close')} onClick={() => setState('closed')}><i>×</i></button>
-            <button className="tl-yellow" aria-label={t(L, 'minimize')} onClick={() => setState('min')}><i>–</i></button>
-            <button className="tl-green" aria-label={t(L, max ? 'restore' : 'maximize')} onClick={() => setMax(!max)}><i>{max ? '–' : '+'}</i></button>
-          </span>
-          <span className="ttitle">root@gridguard: ~/fdi-sim</span>
-          <span className="tright">
-            {s.phase !== 'idle' && s.phase !== 'blocked' && s.phase !== 'blackout' && (
-              <button className={`tpause ${s.paused ? 'on' : ''}`} onClick={() => (s.paused ? engine.resume() : engine.pause())}
-                aria-label={t(L, s.paused ? 'resume' : 'pause')}>
-                <Ico d={s.paused ? PLAY : PAUSE} /> {t(L, s.paused ? 'resume' : 'pause')}
-              </button>
-            )}
-            <span className={`tstate ${s.paused ? 'hold' : s.phase === 'idle' ? '' : s.phase === 'blocked' ? 'done' : 'run'}`}>
-              {s.paused ? 'paused' : s.phase === 'idle' ? 'idle' : s.phase === 'blocked' ? 'blocked' : 'running'}
-            </span>
-          </span>
-        </div>
-        <div className="termbody">
-          <TerminalBody s={s} engine={engine} />
-        </div>
-      </div>
-    </div>
   );
 }
 

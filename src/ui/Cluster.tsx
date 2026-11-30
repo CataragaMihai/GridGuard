@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Hot } from './Meter3D.ts';
 import { STEPS, stepKeys, type Engine, type SimState } from '../sim/engine.ts';
 import { t, fmt } from '../i18n.ts';
+import { MeterInspect, CloseX } from './MeterInspect.tsx';
 
 // Drawn icons: U+25B6 and U+25C0 turn into colour emoji on iOS.
 export const PREV = 'M10 3 5 8l5 5', NEXT = 'M6 3l5 5-5 5', PAUSE = 'M5 3v10M11 3v10', PLAY = 'M5 3v10l8-5z';
@@ -10,7 +11,7 @@ export const Ico = ({ d }: { d: string }) => (
     stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 );
 
-// The step card: one step at a time, small, at the bottom of the map, so the animation stays in view.
+// The step card: one step at a time, small, docked at the map's right edge or a corner, so the animation stays in view.
 // Dots jump to any step (the story then holds there); prev/next step; the middle button plays or pauses.
 export function StoryPanel({ s, engine, compact = false }: { s: SimState; engine: Engine; compact?: boolean }) {
   const L = s.lang;
@@ -47,8 +48,7 @@ export function StoryPanel({ s, engine, compact = false }: { s: SimState; engine
     <section className={`story card ${defense ? 'def' : ''}`} aria-label={t(L, 'storyTitle')}>
       {dots}
       <div className="stepbody" key={s.step}>
-        <div className="steptitle"><span className="label">{t(L, 'stepWord')} {s.step}/{STEPS}</span><b>{t(L, txt.title, p)}</b></div>
-        {!compact && <p className="stepwhat">{t(L, txt.what, p)}</p>}
+        <div className="steptitle"><b>{t(L, txt.title, p)}</b></div>
         {why && <p className="stephow">{t(L, txt.how, p)}</p>}
       </div>
       <div className="storyctl">
@@ -74,11 +74,12 @@ export function MeterView({ s, engine }: { s: SimState; engine: Engine }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctl = useRef<import('./Meter3D.ts').MeterCtl | null>(null);
   const [ready, setReady] = useState(false);
-  const [manual, setManual] = useState<boolean | null>(null);
+  const [inspect, setInspect] = useState(false);
+  const [covered, setCovered] = useState(false); // the extended view's canvas stands in for the card's while it grows
   const story = s.meterN === s.target.label && s.meterDc === s.target.dc && s.via === 'optical' && s.phase !== 'idle';
   const hot: Hot = !story ? '' : s.cstage === 2 ? 'port' : s.cstage === 3 ? 'key' : s.cstage === 4 ? 'plc' : '';
   const owned = !s.quarantined && ((story && s.cstage >= 2) || s.cstage >= 4);
-  const exploded = manual ?? (story && s.cstage >= 3);
+  const exploded = story && s.cstage >= 3; // the card only plays the story: the case opens when the key is stolen
 
   useEffect(() => {
     if (!s.meterOpen || ctl.current) return;
@@ -91,31 +92,34 @@ export function MeterView({ s, engine }: { s: SimState; engine: Engine }) {
     return () => { dead = true; };
   }, [s.meterOpen]);
   useEffect(() => () => { ctl.current?.dispose(); ctl.current = null; }, []);
-  useEffect(() => { setManual(null); }, [s.meterN, s.phase === 'idle']);
+  useEffect(() => { if (!s.meterOpen) setInspect(false); }, [s.meterOpen]);
+  useEffect(() => { ctl.current?.setActive(!inspect); }, [inspect]); // the card's 3D sleeps while the extended view is open
   useEffect(() => {
     const c = ctl.current; if (!c) return;
     c.setExploded(exploded); c.setHot(hot); c.setOwned(owned); c.setLabel(s.meterN);
   }, [ready, exploded, hot, owned, s.meterN]);
+  // every opening starts fresh: the card forgets how it was last turned or zoomed, then takes the story's state again
+  useEffect(() => {
+    const c = ctl.current; if (!c || !s.meterOpen) return;
+    c.home(); c.setExploded(exploded);
+  }, [ready, s.meterOpen, s.meterN]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const labels: [string, string][] = [['port', 'pCover'], ['lcd', 'pLcd'], ['mcu', 'pMcu'], ['key', 'pKey'], ['plc', 'pPlc'], ['metro', 'pMetro'], ['term', 'pTerm']];
-  return (
+  return (<>
     <aside className={`meterview ${s.meterOpen ? 'on' : ''}`} aria-hidden={!s.meterOpen} aria-label={t(L, 'meterN', { n: s.meterN })}>
       <header>
         <div>
           <h3>{t(L, 'meterN', { n: s.meterN })} · {t(L, 'cluster')} {s.meterDc + 1}</h3>
-          <p>{t(L, 'meterSub')}</p>
+          <p><b>ADDAX AD11A.1-14-1</b><br />{t(L, 'meterSub')}</p>
         </div>
-        <button className="ghost" onClick={() => engine.setMeter(false)} aria-label={t(L, 'close')}>×</button>
+        <button className="xbtn" onClick={() => engine.setMeter(false)} aria-label={t(L, 'close')}><CloseX /></button>
       </header>
-      <div className="m3dstage gl">
+      <div className={`m3dstage gl ${covered ? 'covered' : ''}`}>
         <canvas ref={canvasRef} aria-label={t(L, 'meterN', { n: s.meterN })} />
         {!ready && <span className="m3dload">3D…</span>}
-        <span className="rothint">{t(L, 'rotateHint')}</span>
       </div>
-      <ul className="parts">
-        {labels.map(([id, k]) => <li key={id} className={hot === id ? 'hot' : ''}><i />{t(L, k)}</li>)}
-      </ul>
-      <button className="ghost explodebtn" onClick={() => setManual(!exploded)}>{t(L, exploded ? 'assemble' : 'explode')}</button>
+      <button className="ghost seemore" onClick={() => setInspect(true)} aria-haspopup="dialog">{t(L, 'seeMore')} <span aria-hidden="true">↗</span></button>
     </aside>
-  );
+    <MeterInspect lang={L} open={inspect} armed={s.meterOpen} onClose={() => setInspect(false)} hot={hot} owned={owned}
+      origin={{ getRect: () => canvasRef.current?.getBoundingClientRect() ?? null, getPose: () => ctl.current?.getPose() ?? null, exploded: !!exploded, cover: setCovered }} />
+  </>);
 }
