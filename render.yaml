@@ -1,0 +1,6 @@
+services:
+  - type: web
+    runtime: static
+    name: gridguard-md # sets the URL: gridguard-md.onrender.com
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
