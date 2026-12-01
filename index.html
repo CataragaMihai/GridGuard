@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ro" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#121110" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="description" content="GridGuard MD: simulare de atac prin injectare de date false în rețeaua energetică a Moldovei și garda fizică ce îl oprește." />
+  <title>GridGuard MD</title>
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <!-- link previews (Open Graph / Twitter) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="GridGuard MD" />
+  <meta property="og:title" content="GridGuard MD · atac cu date false asupra rețelei Moldovei" />
+  <meta property="og:description" content="Simulare live: contoare inteligente compromise ascund o linie, dispecerul redirecționează, rețeaua cade. Apoi garda fizică oprește același atac. SecHack 2026." />
+  <meta property="og:url" content="https://cataragamihai.github.io/GridGuard/" />
+  <meta property="og:image" content="https://cataragamihai.github.io/GridGuard/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Harta rețelei Moldovei în timpul atacului: linia C supraîncărcată, zone fără curent" />
+  <meta property="og:locale" content="ro_MD" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GridGuard MD · atac cu date false asupra rețelei Moldovei" />
+  <meta name="twitter:description" content="Contoare compromise → linie falsă → cascadă. Apoi garda fizică oprește atacul." />
+  <meta name="twitter:image" content="https://cataragamihai.github.io/GridGuard/og.png" />
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon-64.png" />
+  <script>
+    // theme before first paint
+    try { var t = localStorage.getItem('gg-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <style>
+    /* skeleton: painted before any JS or CSS bundle arrives */
+    :root { --sk-bg: #121110; --sk-a: #1c1b1a; --sk-b: #262523; --sk-line: #2f2e2c; }
+    :root[data-theme='light'] { --sk-bg: #f3f1ec; --sk-a: #e6e3dc; --sk-b: #dcd8d0; --sk-line: #cfcbc2; }
+    html, body { margin: 0; height: 100%; background: var(--sk-bg); }
+    .sk { height: 100dvh; display: grid; grid-template-columns: 1fr clamp(420px, 31vw, 600px); grid-template-rows: 56px 1fr; }
+    .sk-h { grid-column: 1 / -1; display: flex; align-items: center; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--sk-line); }
+    .sk i { display: block; background: linear-gradient(90deg, var(--sk-a) 0%, var(--sk-b) 50%, var(--sk-a) 100%); background-size: 200% 100%; animation: sk 1.3s linear infinite; }
+    .sk-map { position: relative; border-right: 1px solid var(--sk-line); }
+    .sk-map svg { position: absolute; inset: 12% 22%; width: 56%; height: 76%; }
+    /* the skeleton of the map is the grid itself: substations joined by lines, with the flow creeping along them */
+    .sk-map path { fill: none; stroke: var(--sk-line); stroke-width: 0.9; stroke-linecap: round; stroke-dasharray: 2.4 3.6; animation: skd 1.8s linear infinite; }
+    .sk-map circle { fill: var(--sk-a); stroke: var(--sk-line); stroke-width: 0.9; animation: skp 1.3s ease-in-out infinite alternate; }
+    .sk-side { padding: 24px; display: grid; align-content: start; gap: 14px; }
+    @keyframes sk { to { background-position: -200% 0; } }
+    @keyframes skp { to { fill: var(--sk-b); } }
+    @keyframes skd { to { stroke-dashoffset: -12; } }
+    @media (max-width: 1023px) { .sk { grid-template-columns: 1fr; } .sk-side { display: none; } .sk-map svg { inset: 14% 10%; width: 80%; } }
+    @media (prefers-reduced-motion: reduce) { .sk i, .sk-map path, .sk-map circle { animation: none; } }
+  </style>
+  <script type="module" crossorigin src="./assets/index-Br7ZspW9.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-UUgXWjyg.css">
+</head>
+<body>
+  <div id="root">
+    <div class="sk" aria-busy="true" aria-label="Se încarcă GridGuard MD">
+      <div class="sk-h"><i style="width:150px;height:18px"></i><i style="width:170px;height:32px"></i><i style="width:120px;height:32px;margin-left:auto"></i></div>
+      <div class="sk-map"><svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 16L80 30" style="animation-delay:-0.00s"/><path d="M80 30L90 62" style="animation-delay:-0.23s"/><path d="M90 62L78 96" style="animation-delay:-0.46s"/><path d="M78 96L50 106" style="animation-delay:-0.69s"/><path d="M50 106L22 94" style="animation-delay:-0.92s"/><path d="M22 94L10 62" style="animation-delay:-1.15s"/><path d="M10 62L22 30" style="animation-delay:-1.38s"/><path d="M22 30L50 16" style="animation-delay:-0.00s"/><path d="M50 62L66 44" style="animation-delay:-0.23s"/><path d="M50 62L68 80" style="animation-delay:-0.46s"/><path d="M50 62L34 80" style="animation-delay:-0.69s"/><path d="M50 62L34 44" style="animation-delay:-0.92s"/><path d="M66 44L80 30" style="animation-delay:-1.15s"/><path d="M66 44L90 62" style="animation-delay:-1.38s"/><path d="M68 80L78 96" style="animation-delay:-0.00s"/><path d="M34 80L22 94" style="animation-delay:-0.23s"/><path d="M34 44L22 30" style="animation-delay:-0.46s"/><path d="M34 44L10 62" style="animation-delay:-0.69s"/><path d="M50 62L50 16" style="animation-delay:-0.92s"/><path d="M50 62L50 106" style="animation-delay:-1.15s"/><circle cx="50" cy="62" r="3.4" style="animation-delay:-0.00s"/><circle cx="50" cy="16" r="2" style="animation-delay:-0.21s"/><circle cx="80" cy="30" r="2" style="animation-delay:-0.42s"/><circle cx="90" cy="62" r="2" style="animation-delay:-0.63s"/><circle cx="78" cy="96" r="2" style="animation-delay:-0.84s"/><circle cx="50" cy="106" r="2" style="animation-delay:-1.05s"/><circle cx="22" cy="94" r="2" style="animation-delay:-0.00s"/><circle cx="10" cy="62" r="2" style="animation-delay:-0.21s"/><circle cx="22" cy="30" r="2" style="animation-delay:-0.42s"/><circle cx="66" cy="44" r="2" style="animation-delay:-0.63s"/><circle cx="68" cy="80" r="2" style="animation-delay:-0.84s"/><circle cx="34" cy="80" r="2" style="animation-delay:-1.05s"/><circle cx="34" cy="44" r="2" style="animation-delay:-0.00s"/></svg></div>
+      <div class="sk-side"><i style="width:40%;height:12px"></i><i style="width:70%;height:96px"></i><i style="width:90%;height:14px"></i><i style="width:60%;height:28px"></i><i style="width:60%;height:28px"></i><i style="width:60%;height:28px"></i><i style="width:100%;height:150px;margin-top:20px"></i></div>
+    </div>
+  </div>
+</body>
+</html>
