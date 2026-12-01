@@ -2,6 +2,7 @@ export type Lang = 'ro' | 'en' | 'ru';
 type Dict = Record<string, string>;
 
 const ro: Dict = {
+  gxOpen: 'Arată Grid Explorer', gxTitle: 'Grid Explorer: substația Chișinău în 3D',
   menu: 'Meniu', language: 'Limbă',
   guardShort: 'Gardă',
   resetSim: 'Resetează simularea',
@@ -196,6 +197,7 @@ const ro: Dict = {
 };
 
 const en: Dict = {
+  gxOpen: 'Show Grid Explorer', gxTitle: 'Grid Explorer: the Chișinău substation in 3D',
   menu: 'Menu', language: 'Language',
   guardShort: 'Guard',
   resetSim: 'Reset simulation',
@@ -321,6 +323,7 @@ const en: Dict = {
 };
 
 const ru: Dict = {
+  gxOpen: 'Показать Grid Explorer', gxTitle: 'Grid Explorer: подстанция Кишинёв в 3D',
   menu: 'Меню', language: 'Язык',
   guardShort: 'Защита',
   resetSim: 'Сбросить симуляцию',

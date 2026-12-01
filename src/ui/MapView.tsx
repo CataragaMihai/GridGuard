@@ -138,7 +138,7 @@ function DraggableDock({ active, children }: { active: boolean; children: React.
   );
 }
 
-export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; phone: boolean }) {
+export function MapView({ s, engine, phone, onExplorer }: { s: SimState; engine: Engine; phone: boolean; onExplorer?: () => void }) {
   const wrap = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -699,6 +699,13 @@ export function MapView({ s, engine, phone }: { s: SimState; engine: Engine; pho
             <button className="ghost" onClick={() => engine.setZoom('national')}>← {t(L, 'backMap')}</button>
             <button className="ghost" onClick={() => engine.setZoom('cluster', s.clusterN)}>{t(L, 'zoomCluster', { c: s.clusterN + 1 })} →</button>
           </>}
+          {diveOn && onExplorer && (
+            // the substation the city hangs off, in 3D (Grid Explorer)
+            <button className="ghost gxbtn" onClick={onExplorer}>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M8 1.5 14 5v6l-6 3.5L2 11V5z M2 5l6 3.5L14 5 M8 8.5V14.5" /></svg>
+              {t(L, 'gxOpen')}
+            </button>
+          )}
           {s.zoom === 'cluster' && <>
             <button className="ghost" onClick={() => engine.setZoom('national')}>← {t(L, 'backMap')}</button>
             <button className="ghost" onClick={() => engine.setZoom('chisinau')}>← {t(L, 'backCity')}</button>

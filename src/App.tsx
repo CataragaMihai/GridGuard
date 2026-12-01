@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Engine } from './sim/engine.ts';
 import { MapView } from './ui/MapView.tsx';
+import { ExplorerOverlay } from './ui/Explorer.tsx';
 import { Impact, Guard, TerminalBody, useHz, numbers, pulseOf } from './ui/Panels.tsx';
 import { t, fmt, type Lang } from './i18n.ts';
 
@@ -41,6 +42,8 @@ export function App() {
   const phone = usePhone();
   const L = s.lang;
   const [sheet, setSheet] = useState(false);
+  const [gx, setGx] = useState(false); // Grid Explorer overlay
+  const closeGx = useCallback(() => setGx(false), []);
   // swipe the terminal sheet by its handle: follows the finger, then snaps open or closed (a tap toggles)
   const sheetRef = useRef<HTMLElement>(null);
   const sheetDrag = useRef<{ y: number; open: boolean; moved: boolean } | null>(null);
@@ -130,7 +133,7 @@ export function App() {
         <span className="track" aria-hidden="true"><span className="knob" /></span>
         <span className="swstate">{guardOn ? 'ON' : 'OFF'}</span>
       </button>
-      {!phone && (
+      {!phone && !gx && ( // the attack terminal belongs to the map, not to Grid Explorer
         <button className="ghost termbtn" onClick={showTerm}>
           <span aria-hidden="true">&gt;_</span>{t(L, 'attackTerm')}
         </button>
@@ -167,7 +170,8 @@ export function App() {
   return (
     <div className={`app ${s.paused ? 'paused' : ''}`}>
       {header}
-      <MapView s={s} engine={engine} phone={phone} />
+      <MapView s={s} engine={engine} phone={phone} onExplorer={() => setGx(true)} />
+      {gx && <ExplorerOverlay s={s} engine={engine} onClose={closeGx} />}
       {phone ? (
         <>
           <Strip s={s} />

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Grid Explorer</title>
+<style>
+/* fonts: the website's own files (self-hosted, so it works offline at the venue) */
+@font-face{font-family:'Geologica';font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/geologica-latin-wght-normal.woff2) format('woff2-variations');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geologica';font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/geologica-latin-ext-wght-normal.woff2) format('woff2-variations');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:500;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:500;src:url(fonts/jetbrains-mono-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:700;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:700;src:url(fonts/jetbrains-mono-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* VOICE: field manual for a high-voltage yard: exact, calm, no decoration.
+   IDEA: an operator's mimic board laid over the yard at dusk, as in the photos.
+   PICTURE: the 3D station fills the screen; every panel floats over it.
+   COLOUR and TYPE: dusk blue-grey scene, white cards, ink; red for danger, teal for data, GridGuard green. Geologica and JetBrains Mono (self-hosted).
+   LAYOUT: top bar, scene, one bottom sheet on phones; a right column above 900px. */
+:root{color-scheme:light dark;
+--card:light-dark(#fbfbf9,#161a20);--ink:light-dark(#141920,#e9ecef);--mute:light-dark(#5b6470,#9aa4b0);
+--line:light-dark(#dde1e6,#2a313a);--chip:light-dark(#eef1f4,#222932);
+--known:#2f6fd6;--res:#8a5cd0;--ass:#b8741a;--danger:#d9472b;--data:#14a6a0;--gg:#1f9d5a;--ggbg:light-dark(#d5eadc,#123824)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#5d6c86;color:var(--ink);font:15px/1.5 "Geologica",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;touch-action:none}
+#scene canvas{display:block;width:100%;height:100%}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#labels .lab{pointer-events:auto;cursor:pointer}#labels .lab.tag{pointer-events:none}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);font:500 12px/1.2 "Geologica",sans-serif;padding:4px 7px;border-radius:6px;white-space:nowrap;border:1px solid var(--line)}
+.lab::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:var(--ink);opacity:.5}
+.lab.hl{background:var(--ink);color:var(--card)}
+/* tour card: the tour and the attack tracker, in the GridGuard website's step-card style. Docked in a corner; drag the grip and it
+   snaps to the nearest corner (top/bottom on phones); double-click the grip or use the arrow keys on it. The 3D view re-centres in
+   the space the card leaves free, so it never covers what the tour is showing. */
+.tcard{position:fixed;z-index:6;width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 92px);display:flex;flex-direction:column;background:color-mix(in oklch,var(--n-bg) 95%,transparent);border:1px solid var(--n-rule2);color:var(--n-ink);font:400 14px/1.5 var(--n-font);touch-action:none;transition:transform 320ms var(--n-ease)}
+.tcard[hidden]{display:none}
+.tcard.s-tl,.tcard.s-t{top:68px;left:12px}.tcard.s-tr{top:68px;right:12px}.tcard.s-bl,.tcard.s-b{bottom:12px;left:12px}.tcard.s-br{bottom:12px;right:12px}
+.tcard .grip{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:48px;height:18px;display:grid;grid-template-columns:repeat(3,4px);grid-auto-rows:4px;gap:3px;place-content:center;background:var(--n-bg);border:1px solid var(--n-rule2);border-radius:0;min-height:0;padding:0;cursor:grab;touch-action:none;z-index:1}
+.tcard .grip:active{cursor:grabbing}.tcard .grip i{width:4px;height:4px;border-radius:50%;background:var(--n-ink2)}
+.tc-sc{overflow:auto;overscroll-behavior:contain;padding:14px 16px 14px;display:grid;gap:10px}
+.tc-head{display:flex;align-items:center;gap:10px}
+.tc-count{font:500 12px/1 var(--n-mono);letter-spacing:.08em;color:var(--n-ink2);font-variant-numeric:tabular-nums}
+.tc-title{flex:1;font:700 16px/1.25 var(--n-font)}
+.tcard button{border-radius:0;box-shadow:none}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--n-rule2);background:transparent;color:var(--n-ink2);font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;min-height:32px;padding:0 12px;transition:color 150ms ease,border-color 150ms ease,background-color 150ms ease,transform 120ms var(--n-ease)}
+.gbtn:active{transform:scale(.97)}.gbtn:disabled{opacity:.35;cursor:default}
+.gbtn.on{background:var(--n-ink);color:var(--n-bg);border-color:var(--n-ink)}
+.gbtn.icon{padding:0 10px}
+.tdots{display:flex;gap:3px}
+.tdots button{all:unset;cursor:pointer;flex:1;height:22px;display:grid;place-items:center;font:700 10px var(--n-mono);color:var(--n-ink2);background:var(--n-s2);transition:background-color 200ms ease,color 200ms ease}
+.tdots button.done{background:var(--n-rule2);color:var(--n-ink)}
+.tdots button.now{background:var(--n-ink);color:var(--n-bg)}
+.tdots.atk button.now{background:var(--danger);color:#fff}.tdots.atk.def button.now{background:var(--n-on);color:var(--n-bg)}
+.tdots button:focus-visible{outline:2px solid var(--n-ink);outline-offset:1px}
+.tc-body{display:grid;gap:6px;animation:tcin 380ms var(--n-ease) both}.tc-body p{margin:0}
+@keyframes tcin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.tc-note{font:400 12px/1.45 var(--n-mono);color:var(--n-ink2)}
+.tc-acts{display:flex;flex-wrap:wrap;gap:6px}
+.tc-atk{display:grid;gap:8px;border-top:1px solid var(--n-rule);padding-top:10px}
+.tc-lab{font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--n-ink2)}
+.tc-step b{font-weight:700}.tc-after{font-size:13px;color:var(--n-ink2);border-top:1px solid var(--n-rule);padding-top:6px;margin:0}
+.tc-ctl{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
+.tc-nav{display:flex;gap:6px;border-top:1px solid var(--n-rule);padding-top:10px}.tc-nav .sp{flex:1}
+.tcard.mini .tc-hide{display:none}
+@media(hover:hover) and (pointer:fine){.tdots button:hover{color:var(--n-ink)}.tcard .grip:hover i{background:var(--n-ink)}}
+@media(prefers-reduced-motion:reduce){.tcard{transition:none}.tc-body{animation:none}}
+@media(max-width:700px){.tcard{width:auto;left:8px!important;right:8px!important;max-height:44dvh}.tcard.s-t{top:112px}.tcard.s-b{bottom:8px}.gbtn{min-height:40px}.tdots button{position:relative}.tdots button::after{content:'';position:absolute;inset:-9px 0}}
+/* the dispatcher screen moves out of the card's way */
+@media(min-width:900px){body:not(:has(#sheet:not([hidden]))) #hud{right:12px}body.dock-tr #hud{right:auto;left:12px}}
+/* embedded in the GridGuard website: its header stays on top, so ours drops the brand and the GridGuard switch */
+#bMap,.emb-title{display:none}.embed #bMap{display:inline-flex}.embed .emb-title{display:block}
+.embed .brand,.embed #bGG{display:none}
+.emb-title{font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--n-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.embed header{height:48px}html.embed .tcard.s-tl,html.embed .tcard.s-tr,html.embed .tcard.s-t{top:60px}
+@media(max-width:700px){html.embed header{height:auto}html.embed .emb-title{flex:1}}
+/* phone warning */
+.warn{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:color-mix(in oklch,var(--n-ink) 35%,transparent)}
+.warn[hidden]{display:none}
+.warn-box{max-width:420px;background:var(--n-bg);color:var(--n-ink);border:1px solid var(--n-rule2);padding:18px 18px 16px;display:grid;gap:10px;font:400 15px/1.5 var(--n-font)}
+.warn-box h2{margin:0;font:700 20px/1.2 var(--n-font)}.warn-box p{margin:0;color:var(--n-ink2)}.warn-box .gbtn{justify-self:start;min-height:40px}
+/* nav menu: one bar, in the GridGuard website's style (Telemetry Print: 1px rules, square corners, uppercase mono labels, its tokens and switch) */
+:root{--n-bg:light-dark(oklch(97.5% 0.005 85),oklch(18% 0.004 30));--n-s2:light-dark(oklch(93% 0.007 85),oklch(21% 0.005 30));--n-ink:light-dark(oklch(18% 0.005 85),oklch(93% 0.004 30));--n-ink2:light-dark(oklch(42% 0.006 85),oklch(68% 0.006 30));
+--n-rule:light-dark(oklch(78% 0.006 85),oklch(36% 0.006 30));--n-rule2:light-dark(oklch(62% 0.006 85),oklch(48% 0.006 30));--n-on:light-dark(oklch(42% 0.13 152),oklch(82% 0.17 152));--n-on2:light-dark(oklch(55% 0.12 152),oklch(67% 0.13 152));
+--n-font:'Geologica',system-ui,sans-serif;--n-mono:'JetBrains Mono',ui-monospace,monospace;--n-ease:cubic-bezier(.23,1,.32,1)}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:24px;height:56px;padding:0 16px 0 20px;background:var(--n-bg);border-bottom:1px solid var(--n-rule);color:var(--n-ink)}
+.brand{display:flex;align-items:center;gap:8px;font:900 20px/1 var(--n-font);letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap}
+.brand svg{width:28px;height:28px;flex-shrink:0}.brand path{fill:var(--n-on);stroke:var(--n-bg);stroke-width:1.8;stroke-linejoin:miter}
+header .sp{flex:1}
+header button{border-radius:0;box-shadow:none}
+.seg{display:inline-flex;border:1px solid var(--n-rule2)}
+.seg button{border:0;background:transparent;min-height:32px;padding:6px 12px;font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--n-ink2);transition:background-color 150ms ease,color 150ms ease,transform 120ms var(--n-ease)}
+.seg button[aria-pressed=true]{background:var(--n-ink);color:var(--n-bg)}
+.seg button:active{transform:scale(.97)}
+.sw{display:inline-flex;align-items:center;gap:10px;border:0;background:transparent;min-height:32px;padding:4px 2px;cursor:pointer;color:var(--n-ink2)}
+.sw .track{position:relative;width:46px;height:24px;border-radius:999px;background:var(--n-s2);border:1px solid var(--n-rule2);flex-shrink:0;transition:background-color 220ms ease,border-color 220ms ease}
+.sw .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:999px;background:var(--n-ink2);transition:transform 280ms var(--n-ease),width 160ms var(--n-ease),background-color 220ms ease}
+.sw:active .knob{width:22px}
+.swlabel{font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.swstate{font:700 12px/1 var(--n-mono);letter-spacing:.08em;min-width:3ch;text-align:left;transition:color 220ms ease}
+.sw.on .track{background:var(--n-on);border-color:var(--n-on)}
+.sw.on .knob{transform:translateX(22px);background:var(--n-bg)}
+.sw.on:active .knob{transform:translateX(18px)}
+.sw.on .swlabel,.sw.on .swstate{color:var(--n-on)}
+header :focus-visible{outline:2px solid var(--n-ink);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){.seg button[aria-pressed=false]:hover{color:var(--n-ink);background:var(--n-s2)}.sw:hover .track{border-color:var(--n-ink2)}.sw:hover .knob{width:21px}.sw.on:hover .knob{transform:translateX(19px)}.sw:not(.on):hover .knob{background:var(--n-on2)}}
+@media(prefers-reduced-motion:reduce){.sw .knob,.sw .track{transition-duration:1ms}}
+@media(max-width:700px){header{height:auto;flex-wrap:wrap;gap:8px 12px;padding:8px 12px}.brand{font-size:17px}.brand svg{width:24px;height:24px}.seg{order:3;flex-basis:100%}.seg button{flex:1;min-height:40px;padding:6px 2px;font-size:11px;letter-spacing:.03em}}
+.sp{flex:1}
+button{font:500 14px/1 "Geologica",sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--data);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.sheet{position:fixed;left:8px;right:8px;bottom:8px;max-height:46dvh;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;outline:1px solid rgba(0,0,0,.08)}
+.sheet[hidden]{display:none}
+.sheet .sc{overflow:auto;max-height:calc(46dvh - 28px);overscroll-behavior:contain}
+#hud .sc{overflow:auto;max-height:inherit}
+.sheet h2{margin:0 0 4px;font-size:18px;line-height:1.2;font-weight:600}
+.sheet p{margin:6px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 8px;border-radius:999px;background:var(--chip)}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.k i{background:var(--known)}.r i{background:var(--res)}.a i{background:var(--ass)}
+button.chip{min-height:0;border:0;padding:3px 8px;font:500 12px/1.4 "Geologica",sans-serif;color:var(--ink);cursor:pointer}
+@media(hover:hover) and (pointer:fine){button.chip:hover{outline:1px solid var(--mute)}}
+.gl-legend{display:grid;gap:8px;margin:8px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.gl-legend div{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start;font-size:14px}.gl-legend .chip{justify-self:start}
+.gl-find{width:100%;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:400 15px "Geologica",sans-serif;margin:4px 0 8px}
+.gl dl{margin:0}.gl dt{font-weight:600;margin-top:10px}.gl dd{margin:2px 0 0;color:var(--mute);font-size:14px}.gl .none{color:var(--mute);font-size:14px}
+.sheet h3{margin:6px 0 2px;font-size:14px;font-weight:600}
+.close{margin-left:auto;min-height:36px;padding:0 10px}
+.views{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+.views button{text-align:left;padding:10px 12px;line-height:1.25;height:auto}
+.views small{display:block;color:var(--mute);font-weight:400;font-size:12px;margin-top:2px}
+.plan{font-size:15px}.plan h1{font-size:20px;margin:4px 0 8px}.plan h2{font-size:16px;margin:18px 0 6px}
+.plan table{border-collapse:collapse;width:100%;font-size:13px}.plan td,.plan th{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+.plan ul,.plan ol{padding-left:20px}.plan li{margin:3px 0}
+.dims{font:13px/1.4 "JetBrains Mono",monospace;color:var(--mute)}
+#hint{position:fixed;left:50%;bottom:14px;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--mute);pointer-events:none;transition:opacity .6s;white-space:nowrap}
+#stats{position:fixed;right:10px;bottom:10px;font:11px/1.3 "JetBrains Mono",monospace;color:#fff;opacity:.7;pointer-events:none;text-align:right;text-shadow:0 1px 2px #000}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-size:15px}
+.act{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.lg{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px;margin-top:8px}.lg i{display:inline-block;width:34px;height:8px;border-radius:2px}.lg svg{display:block}
+button:disabled{opacity:.4;cursor:default}
+.lab.v{background:#c8321f;color:#fff;border-color:#c8321f}.lab.v::after{background:#c8321f;opacity:1}
+.lab.g{background:var(--gg);color:#fff;border-color:var(--gg)}.lab.g::after{background:var(--gg);opacity:1}
+.lab.note{white-space:pre-line;max-width:240px;text-align:center;font-weight:400;line-height:1.35}.lab.note::first-line{font-weight:600}
+.lab.tag{background:#ffe14a;color:#1a1a1a;border-color:#c9a800;font-weight:600}
+.sheet .top h2{flex:1}.count{font:500 12px "JetBrains Mono",monospace;color:var(--mute)}
+.sheet.mini .body,.sheet.mini .nav{display:none}
+.sheet .nav{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.acts{margin:8px 0}.acts button{min-height:40px}
+.ex{background:var(--chip);border-radius:8px;padding:8px 10px;font-size:14px}.ggline{border-left:3px solid var(--gg);padding-left:10px;border-radius:0;font-size:14px}
+.vchip i{background:var(--danger)}
+.toggles{display:grid;gap:4px;margin-top:6px}.tg{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;border-bottom:1px solid var(--line);cursor:pointer}.tg input{width:20px;height:20px;accent-color:var(--ink)}
+#hud{position:fixed;right:10px;top:118px;width:236px;background:color-mix(in srgb,var(--card) 94%,transparent);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.3;max-height:52dvh;overflow:hidden}
+#hud .hh{font-weight:600;font-size:12px;color:var(--mute);margin:2px 0 4px}#hud .hh.gg{color:var(--gg);margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+#hud .hr{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:3px 0;border-bottom:1px dashed var(--line)}#hud .hr b{font:500 13px "JetBrains Mono",monospace;text-align:right;white-space:nowrap}#hud .hr small{grid-column:1/-1;color:var(--mute);font-size:11.5px}
+#hud .hr.bad b{color:var(--danger)}#hud .hr.warn b{color:#c27a00}
+#hud .cbs i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px}#hud .cbs i.c{background:var(--danger)}#hud .cbs i.o{background:#2f9e5a}
+#hud .ck{display:grid;grid-template-columns:20px 1fr;gap:6px;padding:4px 0;opacity:.45}#hud .ck span{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--chip)}
+#hud .ck.ok,#hud .ck.no{opacity:1}#hud .ck.no span{background:var(--danger);color:#fff}#hud .ck.ok span{background:var(--gg);color:#fff}#hud .ck small{display:block;color:var(--mute);font-size:11.5px}
+#toast{position:fixed;left:50%;top:126px;transform:translate(-50%,-8px);max-width:min(560px,calc(100vw - 24px));background:#141920;color:#fff;border-radius:10px;padding:9px 13px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center;z-index:5}
+#toast.on{opacity:.95;transform:translate(-50%,0)}
+@media(max-width:600px){#hud{top:auto;bottom:calc(46dvh + 16px);right:8px;width:206px;max-height:31dvh;font-size:12px}#hud .ck small{display:none}#toast{top:118px}}
+@media(max-width:480px){button{padding:0 11px}}
+@media(min-width:900px){.sheet .sc{max-height:calc(100dvh - 128px)}#hud{top:76px;right:424px}#toast{top:80px}}
+@media(min-width:900px){.sheet{left:auto;right:12px;top:76px;bottom:auto;width:400px;max-height:calc(100dvh - 100px)}}
+@media(prefers-reduced-motion:reduce){#hint{transition:none}}
+/* ---------- uniform pass (1 Dec): every panel, tag, message and the dispatcher screen in the GridGuard website's style.
+   The old tokens now point at the website's; square corners, 1px rules, Geologica text, JetBrains Mono for labels, numbers and buttons. */
+:root{--card:var(--n-bg);--ink:var(--n-ink);--mute:var(--n-ink2);--line:var(--n-rule);--chip:var(--n-s2);--danger:light-dark(oklch(52% .21 27),oklch(62% .22 27));--gg:var(--n-on)}
+html,body{font-family:var(--n-font)}
+button{font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--n-ink2);background:transparent;border:1px solid var(--n-rule2);border-radius:0;min-height:36px;padding:0 12px;transition:color 150ms ease,border-color 150ms ease,background-color 150ms ease,transform 120ms var(--n-ease)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--n-ink);outline-offset:2px}
+button[aria-pressed=true],.act{background:var(--n-ink);color:var(--n-bg);border-color:var(--n-ink)}
+/* hover: filled buttons invert to an outline, outlined ones get a faint fill, arrows nudge the way they point */
+button svg{transition:transform 180ms var(--n-ease)}
+@media(hover:hover) and (pointer:fine){
+  button:not(:disabled):not(.act):not(.on):not([aria-pressed=true]):not(.chip):hover{color:var(--n-ink);border-color:var(--n-ink);background:var(--n-s2)}
+  .gbtn.on:not(:disabled):hover,.act:not(:disabled):hover{background:transparent;color:var(--n-ink);border-color:var(--n-ink)}
+  .seg button[aria-pressed=true]:hover{background:var(--n-ink);color:var(--n-bg)}
+  [data-next]:not(:disabled):hover svg,[data-step]:not(:disabled):hover svg{transform:translateX(2px)}
+  [data-prev]:not(:disabled):hover svg,[data-sprev]:not(:disabled):hover svg{transform:translateX(-2px)}
+}
+@media(prefers-reduced-motion:reduce){button svg{transition:none}}
+.sheet{border-radius:0;border:1px solid var(--n-rule2);outline:0;background:color-mix(in oklch,var(--n-bg) 96%,transparent);color:var(--n-ink)}
+.sheet h2{font:700 18px/1.25 var(--n-font);letter-spacing:-.01em}
+.sheet h3{font:500 12px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--n-ink2);margin:12px 0 6px}
+.sheet p{line-height:1.5}
+.dims{font:400 12px/1.5 var(--n-mono);color:var(--n-ink2)}
+.chip,button.chip{border-radius:0;border:0;min-height:0;font:500 11px/1.4 var(--n-mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;background:var(--n-s2);color:var(--n-ink)}
+.chip i{border-radius:0}
+@media(hover:hover) and (pointer:fine){button.chip:hover{outline:1px solid var(--n-ink2)}}
+.views{gap:6px}.views button{text-transform:none;letter-spacing:0;font:600 14px/1.25 var(--n-font);color:var(--n-ink);padding:10px 12px}
+.views small{font:400 12px/1.35 var(--n-font);color:var(--n-ink2)}
+.ex{border-radius:0;background:var(--n-s2);border:1px solid var(--n-rule)}
+.ggline{border-left:2px solid var(--n-on)}
+.tg{border-bottom:1px solid var(--n-rule);font-size:15px}.tg input{accent-color:var(--n-ink);border-radius:0}
+.gl-find{border-radius:0;border-color:var(--n-rule2);font-family:var(--n-font);background:var(--n-bg)}
+.gl-find:focus{outline:2px solid var(--n-ink);outline-offset:0}
+.gl dt{font:600 15px/1.3 var(--n-font)}.gl dd{color:var(--n-ink2)}
+.gl-legend{border-bottom:1px solid var(--n-rule)}
+.lg i{border-radius:0}
+#hud{border-radius:0;border:1px solid var(--n-rule2);background:color-mix(in oklch,var(--n-bg) 94%,transparent);color:var(--n-ink);font-family:var(--n-font)}
+#hud .hh{font:500 11px/1 var(--n-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--n-ink2);margin:2px 0 6px}
+#hud .hh.gg{color:var(--n-on);border-top:1px solid var(--n-rule)}
+#hud .hr{border-bottom:1px solid var(--n-rule)}#hud .hr b{font:500 13px var(--n-mono);font-variant-numeric:tabular-nums}
+#hud .cbs i,#hud .ck span{border-radius:0}#hud .ck.ok span{background:var(--n-on);color:var(--n-bg)}#hud .cbs i.o{background:var(--n-on)}
+#toast{border-radius:0;background:var(--n-ink);color:var(--n-bg);font:500 13px/1.4 var(--n-font);border:1px solid var(--n-ink)}
+#hint{border-radius:0;border-color:var(--n-rule2);background:var(--n-bg);color:var(--n-ink2);font:500 12px/1.2 var(--n-mono);letter-spacing:.04em}
+.sheet .sc>.row:first-child{flex-wrap:nowrap;align-items:flex-start}.sheet .sc>.row:first-child h2{flex:1}
+#loading{background:var(--n-bg);color:var(--n-ink2);font-family:var(--n-mono);letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+.lab{border-radius:0;font-family:var(--n-font);border-color:var(--n-rule2);background:color-mix(in oklch,var(--n-bg) 92%,transparent);color:var(--n-ink)}
+.lab.hl{background:var(--n-ink);color:var(--n-bg);border-color:var(--n-ink)}
+.lab.g{background:var(--n-on);border-color:var(--n-on);color:var(--n-bg)}.lab.g::after{background:var(--n-on)}
+.lab.v{background:var(--danger);border-color:var(--danger)}.lab.v::after{background:var(--danger)}
+.lab.tag{font:700 11px/1.2 var(--n-mono);letter-spacing:.08em;text-transform:uppercase}
+</style>
+<script>/* before first paint: embedded mode and theme, so the standalone header never flashes inside the website */
+{ const q = new URLSearchParams(location.search), r = document.documentElement; if (q.get('embed') === '1' && parent !== window) r.classList.add('embed'); const t = q.get('theme'); if (t === 'dark' || t === 'light') r.dataset.theme = t; }</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="labels"></div>
+<div id="loading">Building the yard…</div>
+<header>
+  <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 30 32 4 56 13Z" fill-opacity="1"/><path d="M32 30 56 13V34Z" fill-opacity=".55"/><path d="M32 30 56 34 32 60Z" fill-opacity=".28"/><path d="M32 30 32 60 8 34Z" fill-opacity=".7"/><path d="M32 30 8 34V13Z" fill-opacity=".4"/><path d="M32 30 8 13 32 4Z" fill-opacity=".85"/></svg>Grid Explorer</div>
+  <button id="bMap" class="gbtn"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg> Map</button><span class="emb-title">Grid Explorer · Chișinău 400/330 kV</span>
+  <button id="bGG" class="sw" role="switch" aria-checked="false"><span class="swlabel">GridGuard</span><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="swstate">OFF</span></button>
+  <span class="sp"></span>
+  <nav class="seg" aria-label="Explorer"><button id="bTour" aria-pressed="false">Tour</button><button id="bViews" aria-pressed="false">Views</button><button id="bLayers" aria-pressed="false">Layers</button><button id="bSchem" aria-pressed="false">Schematic</button><button id="bGloss" aria-pressed="false">Glossary</button></nav>
+</header>
+<aside id="hud" hidden aria-live="polite"></aside>
+<div id="warn" class="warn" role="dialog" aria-modal="true" aria-labelledby="warnT" hidden><div class="warn-box"><div class="tc-lab">Grid Explorer</div><h2 id="warnT">Best on a laptop</h2><p>This is a full 3D simulation of the substation. On a phone it can run slower, get warm and feel cramped. It works, but a laptop or desktop gives the best experience.</p><button class="gbtn on" data-ok>Continue</button></div></div>
+<section id="tourcard" class="tcard s-bl" hidden aria-label="Tour"><button class="grip" aria-label="Move the tour card (drag to a corner, or use the arrow keys)" title="Drag to a corner · double-click to put it back"><i></i><i></i><i></i><i></i><i></i><i></i></button><div class="tc-sc"></div></section>
+<section class="sheet" id="sheet" hidden aria-live="polite"></section>
+<div id="toast" role="status"></div>
+<div id="hint">Drag to orbit · pinch to zoom · tap a part · start the Tour</div>
+<div id="stats"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
